@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MNM — Live Dynamic Graph</title>
+<style>
+  :root { color-scheme: dark; --bg:#0b1018; --panel:#121a26; --line:#29374a; --text:#e8eef7; --muted:#9aabc0; --mint:#61e6c0; --blue:#83b7ff; --amber:#ffc46b; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:radial-gradient(ellipse at 50% 0,#172436 0,var(--bg) 62%); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  header { padding:22px clamp(16px,4vw,48px) 14px; display:flex; align-items:end; justify-content:space-between; gap:18px; }
+  h1 { margin:0; font-size:clamp(22px,3vw,32px); letter-spacing:-.04em; }
+  header p { margin:5px 0 0; color:var(--muted); }
+  .tag { border:1px solid #315044; color:var(--mint); border-radius:99px; padding:5px 10px; white-space:nowrap; font-size:12px; }
+  main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; padding:0 clamp(12px,3vw,36px) 30px; }
+  .stage,.panel { background:linear-gradient(150deg,#141d2a,#0e1520); border:1px solid var(--line); border-radius:15px; box-shadow:0 18px 45px #0004; overflow:hidden; }
+  .stage { min-height:500px; position:relative; }
+  canvas { width:100%; height:100%; min-height:500px; display:block; cursor:crosshair; }
+  .telemetry { position:absolute; top:12px; left:12px; right:12px; display:grid; grid-template-columns:repeat(6,minmax(70px,1fr)); gap:7px; pointer-events:none; }
+  .metric { background:#0b111bcc; border:1px solid #2b3b50; border-radius:9px; padding:7px 9px; backdrop-filter:blur(8px); }
+  .metric span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
+  .metric b { font-variant-numeric:tabular-nums; font-size:15px; }
+  .side { display:grid; align-content:start; gap:12px; }
+  .panel { padding:15px; }
+  h2 { font-size:14px; letter-spacing:.02em; margin:0 0 12px; }
+  .buttons { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
+  button,.file-button { appearance:none; border:1px solid #35475e; border-radius:8px; background:#1b2839; color:var(--text); padding:9px 8px; font:inherit; cursor:pointer; text-align:center; }
+  button:hover,.file-button:hover { border-color:var(--mint); background:#213448; }
+  button.primary { background:#17483e; border-color:#246a59; color:#d8fff3; }
+  .pulse { margin-top:8px; width:100%; }
+  .control { margin:13px 0 0; }
+  .control label { display:flex; justify-content:space-between; color:var(--muted); margin-bottom:5px; }
+  .control output { color:var(--text); font-variant-numeric:tabular-nums; }
+  input[type=range] { width:100%; accent-color:var(--mint); }
+  input[type=file] { display:none; }
+  .file-button { display:block; margin-top:10px; }
+  .inspect { min-height:92px; color:var(--muted); overflow-wrap:anywhere; }
+  .inspect strong { color:var(--text); }
+  .inspect code { color:var(--amber); }
+  .hint { color:var(--muted); font-size:12px; margin:10px 0 0; }
+  footer { grid-column:1/-1; text-align:center; color:#71839a; font-size:12px; padding-top:3px; }
+  @media(max-width:900px) { main { grid-template-columns:1fr; } .stage,canvas { min-height:62vh; } .side { grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); } }
+  @media(max-width:620px) { .telemetry { grid-template-columns:repeat(3,1fr); } .metric { padding:5px 7px; } .metric b { font-size:13px; } header { align-items:start; flex-direction:column; } }
+</style>
+</head>
+<body>
+<header>
+  <div><h1>The Metis Neural Model</h1><p>Spatial dynamic graph · live structural learning demo</p></div>
+  <span class="tag">LOCAL · NO SERVER · NO DEPENDENCIES</span>
+</header>
+<main>
+  <section class="stage" aria-label="Interactive graph canvas">
+    <canvas id="graph" aria-label="MNM graph visualization"></canvas>
+    <div class="telemetry" aria-live="polite">
+      <div class="metric"><span>Active Nodes</span><b id="nodes">0</b></div>
+      <div class="metric"><span>Total Edges</span><b id="edges">0</b></div>
+      <div class="metric"><span>Merges</span><b id="merges">0</b></div>
+      <div class="metric"><span>Splits</span><b id="splits">0</b></div>
+      <div class="metric"><span>Compression</span><b id="compression">1.00×</b></div>
+      <div class="metric"><span>Energy U(t)</span><b id="energy">0.00</b></div>
+    </div>
+  </section>
+  <aside class="side">
+    <section class="panel">
+      <h2>Simulation controls</h2>
+      <div class="buttons">
+        <button id="play" class="primary">Play</button><button id="step">Step</button><button id="reset">Reset</button>
+        <label class="file-button" for="load">Load snapshot</label><input id="load" type="file" accept="application/json,.json">
+      </div>
+      <button id="pulse" class="pulse">Fire Concept Pulse</button>
+      <p class="hint">Click a node in the graph to inspect its preserved constituent pointers.</p>
+    </section>
+    <section class="panel">
+      <h2>Model dynamics</h2>
+      <div class="control"><label for="attraction">Attraction <output id="attractionOut"></output></label><input id="attraction" type="range" min="0" max="0.12" step="0.002" value="0.035"></div>
+      <div class="control"><label for="repulsion">Repulsion <output id="repulsionOut"></output></label><input id="repulsion" type="range" min="0" max="0.08" step="0.002" value="0.018"></div>
+      <div class="control"><label for="merge">Merge Radius (ε_merge) <output id="mergeOut"></output></label><input id="merge" type="range" min="0.035" max="0.38" step="0.005" value="0.13"></div>
+      <div class="control"><label for="decay">Distance Decay (λ) <output id="decayOut"></output></label><input id="decay" type="range" min="0.15" max="1.8" step="0.05" value="0.75"></div>
+    </section>
+    <section class="panel">
+      <h2>Selected node</h2>
+      <div id="inspect" class="inspect">Select a glowing node to view its mass, activation, and child pointers.</div>
+      <p id="status" class="hint">Interactive JavaScript simulation ready.</p>
+    </section>
+  </aside>
+  <footer>Node radius ∝ structural mass · edge brightness ∝ weight × distance decay · coalescence preserves child identity</footer>
+</main>
+<script>
+(() => {
+  "use strict";
+  const canvas = document.getElementById("graph"), context = canvas.getContext("2d");
+  const ui = Object.fromEntries(["nodes","edges","merges","splits","compression","energy","inspect","status","play","step","reset","pulse","load","attraction","repulsion","merge","decay","attractionOut","repulsionOut","mergeOut","decayOut"].map(id => [id,document.getElementById(id)]));
+  let nodes = [], edges = [], pairActivation = new Map(), nextId = 0, initialNodes = 0, merges = 0, splits = 0, tick = 0, playing = false, selected = null, pulses = [], lastTime = 0, animation = 0, viewSpan = 1.8;
+  const value = id => Number(ui[id].value);
+  const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
+  const active = () => nodes.filter(n => n.active);
+  function addNode(x,y,mass=1,activation=Math.random()*0.18) {
+    const n={id:nextId++,x,y,vx:0,vy:0,mass,activation,children:[],active:true,history:0,errorMean:0,errorVariance:0,errorN:0,created:tick}; nodes.push(n); return n;
+  }
+  function connect(a,b,w=0.45) {
+    if(a.id===b.id) return;
+    const found=edges.find(e=>e.source===a.id&&e.target===b.id);
+    if(found) { found.connected=true; found.weight=w; } else edges.push({source:a.id,target:b.id,weight:w,connected:true});
+  }
+  function initialize() {
+    playing=false; ui.play.textContent="Play"; nodes=[]; edges=[]; pairActivation=new Map(); nextId=0; tick=0; merges=0; splits=0; selected=null; pulses=[];
+    const centers=[[-.52,-.28],[.43,-.4],[-.05,.48]];
+    for(let i=0;i<42;i++) { const c=centers[i%3]; addNode(c[0]+(Math.random()-.5)*.33,c[1]+(Math.random()-.5)*.33,1,Math.random()*.3); }
+    initialNodes=nodes.length;
+    for(let i=0;i<nodes.length;i++) for(let j=i+1;j<nodes.length;j++) {
+      if(distance(nodes[i],nodes[j])<.28) { connect(nodes[i],nodes[j],.58); connect(nodes[j],nodes[i],.58); }
+    }
+    ui.status.textContent="Fresh JavaScript simulation · click Play or Step.";
+    draw();
+  }
+  function fitCanvas() {
+    const rect=canvas.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
+    canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.max(1,Math.floor(rect.height*dpr));
+    context.setTransform(dpr,0,0,dpr,0,0); draw();
+  }
+  function screen(n) {
+    const w=canvas.clientWidth,h=canvas.clientHeight, pad=42;
+    return {x:w/2+n.x/viewSpan*(w/2-pad),y:h/2+n.y/viewSpan*(h/2-pad)};
+  }
+  function draw() {
+    if(!context) return;
+    const w=canvas.clientWidth,h=canvas.clientHeight,points=active();viewSpan=Math.max(1.8,...points.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))*2.3));context.clearRect(0,0,w,h);
+    context.save(); context.strokeStyle="#263448"; context.lineWidth=1; context.setLineDash([2,8]);
+    context.beginPath(); context.moveTo(w/2,0);context.lineTo(w/2,h);context.moveTo(0,h/2);context.lineTo(w,h/2);context.stroke();context.restore();
+    const byId=new Map(nodes.map(n=>[n.id,n]));
+    for(const edge of edges) {
+      const a=byId.get(edge.source),b=byId.get(edge.target); if(!edge.connected||!a||!b||!a.active||!b.active) continue;
+      const pa=screen(a),pb=screen(b),d=distance(a,b),decay=Math.exp(-d/value("decay"));
+      context.beginPath();context.moveTo(pa.x,pa.y);context.lineTo(pb.x,pb.y);
+      context.strokeStyle=edge.weight>=0?`rgba(112,169,255,${Math.min(.78,Math.abs(edge.weight)*decay*.85)})`:`rgba(255,112,139,${Math.min(.78,Math.abs(edge.weight)*decay*.85)})`;
+      context.lineWidth=0.55+Math.min(2.6,Math.abs(edge.weight)*2.3);context.stroke();
+    }
+    for(const node of active()) {
+      const p=screen(node),r=4.2+Math.min(12,Math.sqrt(node.mass)*3.3),glow=12+node.activation*23;
+      context.beginPath();context.arc(p.x,p.y,r+glow*.25,0,Math.PI*2);
+      context.fillStyle=`rgba(72,226,190,${.04+node.activation*.12})`;context.fill();
+      context.beginPath();context.arc(p.x,p.y,r,0,Math.PI*2);
+      context.shadowBlur=glow;context.shadowColor=node.children.length?"#ffbf69":"#51e2bc";
+      context.fillStyle=node.children.length?"#ffc46b":`hsl(${160-node.activation*20} 76% ${43+node.activation*17}%)`;context.fill();context.shadowBlur=0;
+      if(node.id===selected) { context.beginPath();context.arc(p.x,p.y,r+5,0,Math.PI*2);context.strokeStyle="#fff";context.lineWidth=1.5;context.stroke(); }
+      if(node.mass>1.4) { context.fillStyle="#09121a";context.font="10px system-ui";context.textAlign="center";context.textBaseline="middle";context.fillText(String(Math.round(node.mass)),p.x,p.y); }
+    }
+    const now=performance.now();
+    pulses=pulses.filter(p=>now-p.time<750);
+    for(const pulse of pulses) { const age=(now-pulse.time)/750;const p=screen(pulse.node);context.beginPath();context.arc(p.x,p.y,8+age*62,0,Math.PI*2);context.strokeStyle=`rgba(255,196,107,${1-age})`;context.lineWidth=2;context.stroke(); }
+    updateTelemetry();
+  }
+  function similarity(a,b) {
+    const targets=new Set(edges.filter(e=>e.connected&&(e.source===a.id||e.source===b.id)&&e.target!==a.id&&e.target!==b.id).map(e=>e.target));
+    let dot=0,aa=0,bb=0;
+    for(const id of targets) { const x=edges.find(e=>e.connected&&e.source===a.id&&e.target===id)?.weight||0,y=edges.find(e=>e.connected&&e.source===b.id&&e.target===id)?.weight||0;dot+=x*y;aa+=x*x;bb+=y*y; }
+    return aa*bb?dot/Math.sqrt(aa*bb):0;
+  }
+  function merge(a,b) {
+    const mass=a.mass+b.mass,k=addNode((a.x*a.mass+b.x*b.mass)/mass,(a.y*a.mass+b.y*b.mass)/mass,mass,(a.activation*a.mass+b.activation*b.mass)/mass);
+    k.children=[a.id,b.id];
+    const incident=edges.filter(e=>e.connected&&(e.source===a.id||e.target===a.id||e.source===b.id||e.target===b.id));
+    a.active=false;b.active=false;
+    for(const e of incident)e.connected=false;
+    const out=new Map();
+    for(const e of incident) {
+      if((e.source===a.id||e.source===b.id)&&byActive(e.target)) { const key=`out:${e.target}`;out.set(key,[...(out.get(key)||[]),e.weight]); }
+      if((e.target===a.id||e.target===b.id)&&byActive(e.source)) { const key=`in:${e.source}`;out.set(key,[...(out.get(key)||[]),e.weight]); }
+    }
+    for(const [key,weights] of out) { const [direction,id]=key.split(":");direction==="out"?connect(k,byId(Number(id)),weights.reduce((x,y)=>x+y,0)/weights.length):connect(byId(Number(id)),k,weights.reduce((x,y)=>x+y,0)/weights.length); }
+    merges++;pulses.push({node:k,time:performance.now()});
+  }
+  function byActive(id) { const n=byId(id);return n&&n.active; }
+  function byId(id) { return nodes.find(n=>n.id===id); }
+  function split(node) {
+    if(!node.children||node.children.length!==2||node.mass<=1)return;
+    const [left,right]=node.children.map(byId);if(!left||!right)return;
+    const separation=Math.max(value("merge")*1.6,.42),angle=(node.id*2.399)% (Math.PI*2),dx=Math.cos(angle)*separation,dy=Math.sin(angle)*separation,total=left.mass+right.mass;
+    left.x=node.x+dx*right.mass/total;left.y=node.y+dy*right.mass/total;right.x=node.x-dx*left.mass/total;right.y=node.y-dy*left.mass/total;left.active=true;right.active=true;node.active=false;
+    splits++;pulses.push({node:left,time:performance.now()});pulses.push({node:right,time:performance.now()});
+  }
+  function step() {
+    tick++;
+    const list=active(), input=new Map();
+    for(const n of list) {
+      let sum=0;
+      for(const e of edges) if(e.connected&&e.target===n.id&&byActive(e.source)) { const source=byId(e.source);sum+=source.activation*e.weight*Math.exp(-distance(source,n)/value("decay")); }
+      input.set(n.id,Math.max(0,sum));
+    }
+    for(const n of list)n.activation=Math.max(0,Math.min(1,.72*n.activation+.28*input.get(n.id)));
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+      const a=list[i],b=list[j],d=distance(a,b),prod=a.activation*b.activation;
+      const key=`${Math.min(a.id,b.id)}:${Math.max(a.id,b.id)}`;
+      pairActivation.set(key,.9*(pairActivation.get(key)||0)+.1*prod);
+      if(d<.38&&prod>.2){connect(a,b,.36);connect(b,a,.36);}
+    }
+    const forces=new Map(list.map(n=>[n.id,{x:0,y:0}]));
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
+      const a=list[i],b=list[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.001,Math.hypot(dx,dy)),rep=value("repulsion")/((d+.08)*(d+.08));
+      forces.get(a.id).x-=rep*dx/d;forces.get(a.id).y-=rep*dy/d;forces.get(b.id).x+=rep*dx/d;forces.get(b.id).y+=rep*dy/d;
+    }
+    for(const e of edges)if(e.connected&&byActive(e.source)&&byActive(e.target)){
+      const a=byId(e.source),b=byId(e.target),dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.001,Math.hypot(dx,dy)),f=value("attraction")*e.weight*Math.exp(-d/value("decay"));
+      forces.get(a.id).x+=f*dx;forces.get(a.id).y+=f*dy;forces.get(b.id).x-=f*dx;forces.get(b.id).y-=f*dy;
+    }
+    for(const n of list){const f=forces.get(n.id);n.vx=(n.vx+f.x/n.mass)*.88;n.vy=(n.vy+f.y/n.mass)*.88;n.x+=n.vx;n.y+=n.vy;}
+    for(const e of edges)if(e.connected){const a=byId(e.source),b=byId(e.target);if(a&&b&&a.active&&b.active)e.weight*=.998;}
+    const candidates=active();
+    outer:for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++){
+      const a=candidates[i],b=candidates[j];
+      const key=`${Math.min(a.id,b.id)}:${Math.max(a.id,b.id)}`;
+      if(distance(a,b)<value("merge")&&(pairActivation.get(key)||0)>.31&&similarity(a,b)>.45){merge(a,b);break outer;}
+    }
+    for(const macro of active()) if(macro.children.length===2) {
+      const error=tick%2;
+      macro.errorN++;const delta=error-macro.errorMean;macro.errorMean+=delta/macro.errorN;
+      macro.errorVariance+=(delta*(error-macro.errorMean)-macro.errorVariance)/macro.errorN;
+      if(macro.errorVariance>.07)split(macro);
+    }
+    draw();
+  }
+  function energy() {
+    let result=0;const list=active();
+    for(const e of edges)if(e.connected&&byActive(e.source)&&byActive(e.target)){const d=distance(byId(e.source),byId(e.target));result+=.5*Math.abs(e.weight)*d*d;}
+    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)result+=value("repulsion")/(Math.max(.001,distance(list[i],list[j]))+.08);
+    return result;
+  }
+  function updateTelemetry() {
+    const list=active(),live=edges.filter(e=>e.connected&&byActive(e.source)&&byActive(e.target));
+    ui.nodes.textContent=list.length;ui.edges.textContent=live.length;ui.merges.textContent=merges;ui.splits.textContent=splits;
+    ui.compression.textContent=`${(list.length/Math.max(1,initialNodes)).toFixed(2)}×`;ui.energy.textContent=energy().toFixed(2);
+    for(const [id,out] of [["attraction","attractionOut"],["repulsion","repulsionOut"],["merge","mergeOut"],["decay","decayOut"]])ui[out].value=value(id).toFixed(3);
+  }
+  function inspect(node) {
+    selected=node.id;const children=node.children.length?node.children.join(", "):"none";
+    ui.inspect.innerHTML=`<strong>Node ${node.id}</strong><br>Mass: ${node.mass.toFixed(2)} · Activation: ${node.activation.toFixed(2)}<br>Children Cᵢ: <code>{${children}}</code>`;
+    draw();
+  }
+  function animate(time) { if(playing&&time-lastTime>90){step();lastTime=time;} if(playing||pulses.length){draw();animation=requestAnimationFrame(animate);} }
+  ui.play.addEventListener("click",()=>{playing=!playing;ui.play.textContent=playing?"Pause":"Play";if(playing){lastTime=0;cancelAnimationFrame(animation);animation=requestAnimationFrame(animate);}});
+  ui.step.addEventListener("click",step);
+  ui.reset.addEventListener("click",initialize);
+  ui.pulse.addEventListener("click",()=>{const list=active();if(!list.length)return;const center=list[Math.floor(Math.random()*list.length)];for(const n of list)if(distance(n,center)<.7)n.activation=1;pulses.push({node:center,time:performance.now()});ui.status.textContent=`Concept pulse fired from node ${center.id}.`;draw();});
+  for(const id of ["attraction","repulsion","merge","decay"])ui[id].addEventListener("input",draw);
+  canvas.addEventListener("click",event=>{const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;let closest=null,best=Infinity;for(const node of active()){const p=screen(node),d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;closest=node;}}if(closest&&best<28)inspect(closest);});
+  ui.load.addEventListener("change",async event=>{
+    const file=event.target.files&&event.target.files[0];if(!file)return;
+    try {
+      const snapshot=JSON.parse(await file.text());
+      if(!Array.isArray(snapshot.nodes)||!Array.isArray(snapshot.edges))throw new Error("Snapshot must contain nodes and edges arrays.");
+      playing=false;ui.play.textContent="Play";pairActivation=new Map();nodes=snapshot.nodes.map(n=>({id:Number(n.id),x:Number(n.position[0]),y:Number(n.position[1]),vx:0,vy:0,mass:Number(n.mass)||1,activation:Number(n.activation)||0,children:Array.isArray(n.constituents)?n.constituents:[],active:Boolean(n.active),errorMean:0,errorVariance:Number(n.error_variance)||0,errorN:0,created:0}));
+      edges=snapshot.edges.filter(e=>e.connected).map(e=>({source:Number(e.source),target:Number(e.target),weight:Number(e.weight),connected:true}));
+      nextId=Math.max(0,...nodes.map(n=>n.id))+1;initialNodes=Math.max(1,nodes.filter(n=>!n.children.length).length);merges=snapshot.hierarchy?.merges||0;splits=snapshot.hierarchy?.splits||0;tick=snapshot.tick||0;selected=null;
+      ui.status.textContent=`Loaded ${file.name} · ${active().length} active nodes.`;draw();
+    } catch(error) { ui.status.textContent=`Could not load snapshot: ${error.message}`; }
+    event.target.value="";
+  });
+  window.addEventListener("resize",fitCanvas);
+  initialize();fitCanvas();
+})();
+</script>
+</body>
+</html>
