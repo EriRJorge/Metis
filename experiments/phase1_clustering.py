@@ -6,12 +6,12 @@ import argparse
 
 import numpy as np
 
-from _common import macro_label, normalized_mutual_information
+from _common import mean_std, seed_everything, seed_values, normalized_mutual_information
 from mnm import MNMGraph
 
 
 def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
-    rng = np.random.default_rng(seed)
+    rng = seed_everything(seed)
     initial_count = 60 if quick else 250
     ticks = 20 if quick else 65
     cluster_count = 5
@@ -86,8 +86,18 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--seeds", type=int, default=5, help="Number of consecutive seeds to summarize (minimum 3)")
     args = parser.parse_args()
-    result = run(seed=args.seed, quick=args.quick)
-    final = result["records"][-1]
-    print(f"Phase 1: nodes={final['active_nodes']}, compression={final['compression_ratio']:.3f}, "
-          f"edges={final['active_edges']}, NMI={final['nmi']:.3f}")
+    try:
+        seeds = seed_values(args.seed, args.seeds)
+    except ValueError as error:
+        parser.error(str(error))
+    runs = [run(seed=seed, quick=args.quick) for seed in seeds]
+    final = [result["records"][-1] for result in runs]
+    print(f"Phase 1 ({'quick' if args.quick else 'full'}; seeds={seeds}):")
+    for key, label in (
+        ("active_nodes", "active nodes"), ("compression_ratio", "compression"),
+        ("active_edges", "active edges"), ("nmi", "NMI"), ("energy", "U"),
+    ):
+        mean, std = mean_std([float(row[key]) for row in final])
+        print(f"  {label}: {mean:.3f} ± {std:.3f}")

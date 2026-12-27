@@ -1,0 +1,357 @@
+{
+  "dataset": "scikit-learn packaged handwritten digits (classes 0-5)",
+  "task_boundaries": [
+    {
+      "task": 1,
+      "classes": [
+        0,
+        1
+      ],
+      "accuracy_on_seen_tasks": {
+        "T1": 0.6555555555555556
+      },
+      "active_nodes": 82.0,
+      "merges": 0.2,
+      "splits": 0.2,
+      "accuracy_std": {
+        "T1": 0.23067266102251885
+      },
+      "std": {
+        "active_nodes": 0.0,
+        "merges": 0.44721359549995804,
+        "splits": 0.44721359549995804
+      }
+    },
+    {
+      "task": 2,
+      "classes": [
+        2,
+        3
+      ],
+      "accuracy_on_seen_tasks": {
+        "T1": 0.0,
+        "T2": 0.5022222222222222
+      },
+      "active_nodes": 82.0,
+      "merges": 0.2,
+      "splits": 0.2,
+      "accuracy_std": {
+        "T1": 0.0,
+        "T2": 0.012171612389003678
+      },
+      "std": {
+        "active_nodes": 0.0,
+        "merges": 0.44721359549995804,
+        "splits": 0.44721359549995804
+      }
+    },
+    {
+      "task": 3,
+      "classes": [
+        4,
+        5
+      ],
+      "accuracy_on_seen_tasks": {
+        "T1": 0.0,
+        "T2": 0.0,
+        "T3": 0.4989010989010989
+      },
+      "active_nodes": 82.0,
+      "merges": 0.2,
+      "splits": 0.2,
+      "accuracy_std": {
+        "T1": 0.0,
+        "T2": 0.0,
+        "T3": 0.006018929203353452
+      },
+      "std": {
+        "active_nodes": 0.0,
+        "merges": 0.44721359549995804,
+        "splits": 0.44721359549995804
+      }
+    }
+  ],
+  "t1_accuracy_after_t1": 0.6555555555555556,
+  "t1_accuracy_after_t3": 0.0,
+  "t1_retention_change": -0.6555555555555556,
+  "training_examples": 812,
+  "test_examples_per_task": {
+    "T1": 90,
+    "T2": 90,
+    "T3": 91
+  },
+  "quick": false,
+  "seed": 7,
+  "seeds": [
+    7,
+    8,
+    9,
+    10,
+    11
+  ],
+  "seed_count": 5,
+  "snapshot_seed": 7,
+  "environment": {
+    "python": "3.14.2",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "cpu": "AMD64 Family 25 Model 80 Stepping 0, AuthenticAMD",
+    "logical_cpu_count": 16,
+    "device": "CPU"
+  },
+  "per_seed": [
+    {
+      "seed": 7,
+      "task_boundaries": [
+        {
+          "task": 1,
+          "classes": [
+            0,
+            1
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.4888888888888889
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 2,
+          "classes": [
+            2,
+            3
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.5111111111111111
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 3,
+          "classes": [
+            4,
+            5
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.0,
+            "T3": 0.5054945054945055
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        }
+      ],
+      "t1_accuracy_after_t1": 0.4888888888888889,
+      "t1_accuracy_after_t3": 0.0,
+      "t1_retention_change": -0.4888888888888889
+    },
+    {
+      "seed": 8,
+      "task_boundaries": [
+        {
+          "task": 1,
+          "classes": [
+            0,
+            1
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.5111111111111111
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 2,
+          "classes": [
+            2,
+            3
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.5111111111111111
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 3,
+          "classes": [
+            4,
+            5
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.0,
+            "T3": 0.4945054945054945
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        }
+      ],
+      "t1_accuracy_after_t1": 0.5111111111111111,
+      "t1_accuracy_after_t3": 0.0,
+      "t1_retention_change": -0.5111111111111111
+    },
+    {
+      "seed": 9,
+      "task_boundaries": [
+        {
+          "task": 1,
+          "classes": [
+            0,
+            1
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.7888888888888889
+          },
+          "active_nodes": 82,
+          "merges": 1,
+          "splits": 1
+        },
+        {
+          "task": 2,
+          "classes": [
+            2,
+            3
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.4888888888888889
+          },
+          "active_nodes": 82,
+          "merges": 1,
+          "splits": 1
+        },
+        {
+          "task": 3,
+          "classes": [
+            4,
+            5
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.0,
+            "T3": 0.4945054945054945
+          },
+          "active_nodes": 82,
+          "merges": 1,
+          "splits": 1
+        }
+      ],
+      "t1_accuracy_after_t1": 0.7888888888888889,
+      "t1_accuracy_after_t3": 0.0,
+      "t1_retention_change": -0.7888888888888889
+    },
+    {
+      "seed": 10,
+      "task_boundaries": [
+        {
+          "task": 1,
+          "classes": [
+            0,
+            1
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 1.0
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 2,
+          "classes": [
+            2,
+            3
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.4888888888888889
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 3,
+          "classes": [
+            4,
+            5
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.0,
+            "T3": 0.5054945054945055
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        }
+      ],
+      "t1_accuracy_after_t1": 1.0,
+      "t1_accuracy_after_t3": 0.0,
+      "t1_retention_change": -1.0
+    },
+    {
+      "seed": 11,
+      "task_boundaries": [
+        {
+          "task": 1,
+          "classes": [
+            0,
+            1
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.4888888888888889
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 2,
+          "classes": [
+            2,
+            3
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.5111111111111111
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        },
+        {
+          "task": 3,
+          "classes": [
+            4,
+            5
+          ],
+          "accuracy_on_seen_tasks": {
+            "T1": 0.0,
+            "T2": 0.0,
+            "T3": 0.4945054945054945
+          },
+          "active_nodes": 82,
+          "merges": 0,
+          "splits": 0
+        }
+      ],
+      "t1_accuracy_after_t1": 0.4888888888888889,
+      "t1_accuracy_after_t3": 0.0,
+      "t1_retention_change": -0.4888888888888889
+    }
+  ],
+  "t1_accuracy_after_t1_std": 0.23067266102251885,
+  "t1_accuracy_after_t3_std": 0.0,
+  "t1_retention_change_std": 0.23067266102251885,
+  "runtime_seconds": 804.5303452000371
+}

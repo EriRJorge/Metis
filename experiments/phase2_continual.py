@@ -6,7 +6,7 @@ import argparse
 
 import numpy as np
 
-from _common import accuracy, synthetic_task
+from _common import accuracy, macro_label, mean_std, seed_everything, seed_values, synthetic_task
 from baselines import DynamicSparseNetwork, FixedMLP
 from mnm import MNMGraph
 
@@ -14,11 +14,12 @@ from mnm import MNMGraph
 def _prototype_predict(graph: MNMGraph, labels: dict[int, int], x: np.ndarray) -> np.ndarray:
     active = graph.active_nodes
     positions = np.stack([node.position for node in active])
-    class_labels = np.array([labels.get(node.id, labels.get(next(iter(node.constituents), -1), 0)) for node in active])
+    class_labels = np.array([macro_label(graph, node.id, labels) for node in active])
     return class_labels[np.argmin(((x[:, None, :] - positions[None, :, :]) ** 2).sum(axis=2), axis=1)]
 
 
 def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
+    seed_everything(seed)
     samples = 72 if quick else 180
     epochs = 2 if quick else 6
     task_data = [synthetic_task(task, seed, samples=samples) for task in range(3)]
@@ -83,8 +84,19 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--seeds", type=int, default=5, help="Number of consecutive seeds to summarize (minimum 3)")
     args = parser.parse_args()
-    result = run(seed=args.seed, quick=args.quick)
-    for name, row in result["summary"].items():
-        print(f"{name}: T1 after T3={row['t1_after_t3']:.3f}, "
-              f"T3={row['t3_accuracy_after_t3']:.3f}, BWT={row['backward_transfer']:.3f}")
+    try:
+        seeds = seed_values(args.seed, args.seeds)
+    except ValueError as error:
+        parser.error(str(error))
+    runs = [run(seed=seed, quick=args.quick) for seed in seeds]
+    print(f"Phase 2 ({'quick' if args.quick else 'full'}; seeds={seeds}):")
+    for name in runs[0]["summary"]:
+        print(f"  {name}:")
+        for metric, label in (
+            ("t1_after_t3", "T1 after T3"), ("t3_accuracy_after_t3", "T3 accuracy"),
+            ("backward_transfer", "backward transfer"), ("forgetting", "forgetting"),
+        ):
+            mean, std = mean_std([float(result["summary"][name][metric]) for result in runs])
+            print(f"    {label}: {mean:.3f} ± {std:.3f}")

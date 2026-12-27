@@ -6,7 +6,7 @@ import argparse
 
 import numpy as np
 
-from _common import accuracy, macro_label, synthetic_task
+from _common import accuracy, macro_label, mean_std, seed_everything, seed_values, synthetic_task
 from mnm import MNMGraph
 
 
@@ -18,6 +18,7 @@ def _predict(graph: MNMGraph, labels: dict[int, int], x: np.ndarray) -> np.ndarr
 
 
 def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
+    seed_everything(seed)
     samples = 48 if quick else 90
     ticks_per_task = 3 if quick else 8
     variants = {
@@ -27,7 +28,7 @@ def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
         "No fission": {"distance_decay": True, "coalescence": True, "fission": False},
     }
     summary: dict[str, dict[str, float | int]] = {}
-    for variant_index, (name, settings) in enumerate(variants.items()):
+    for name, settings in variants.items():
         graph = MNMGraph(
             distance_scale=0.7,
             growth_radius=0.18,
@@ -47,7 +48,7 @@ def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
         first_test: tuple[np.ndarray, np.ndarray] | None = None
         total_ticks = 0
         for task in range(3):
-            train_x, train_y, test_x, test_y = synthetic_task(task, seed + variant_index * 101, samples=samples)
+            train_x, train_y, test_x, test_y = synthetic_task(task, seed, samples=samples)
             if task == 0:
                 first_test = (test_x, test_y)
             anchors: dict[int, int] = {}
@@ -79,7 +80,7 @@ def run(seed: int = 7, quick: bool = False) -> dict[str, object]:
         summary[name] = {
             "accuracy": task_scores[-1],
             "t1_accuracy_after_t1": task_scores[0],
-                "t1_accuracy_after_t3": t1_final,
+            "t1_accuracy_after_t3": t1_final,
             "active_edges": len(graph.active_edges),
             "active_nodes": len(graph.active_nodes),
             "merges": graph.merge_count,
@@ -92,8 +93,16 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--quick", action="store_true")
     parser.add_argument("--seed", type=int, default=7)
+    parser.add_argument("--seeds", type=int, default=5, help="Number of consecutive seeds to summarize (minimum 3)")
     args = parser.parse_args()
-    result = run(seed=args.seed, quick=args.quick)
-    for name, row in result["variants"].items():
-        print(f"{name}: accuracy={row['accuracy']:.3f}, edges={row['active_edges']}, "
-              f"merges={row['merges']}, splits={row['splits']}, forgetting={row['forgetting']:.3f}")
+    try:
+        seeds = seed_values(args.seed, args.seeds)
+    except ValueError as error:
+        parser.error(str(error))
+    runs = [run(seed=seed, quick=args.quick) for seed in seeds]
+    print(f"Phase 3 ({'quick' if args.quick else 'full'}; seeds={seeds}):")
+    for name in runs[0]["variants"]:
+        print(f"  {name}:")
+        for metric in ("accuracy", "active_nodes", "active_edges", "merges", "splits", "oscillation_rate", "forgetting"):
+            mean, std = mean_std([float(result["variants"][name][metric]) for result in runs])
+            print(f"    {metric}: {mean:.3f} ± {std:.3f}")

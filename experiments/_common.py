@@ -3,12 +3,38 @@
 from __future__ import annotations
 
 from pathlib import Path
+import random
 import sys
 
 import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+
+
+def seed_everything(seed: int) -> np.random.Generator:
+    """Seed legacy and Python RNGs and return the run's primary Generator."""
+    if not 0 <= seed < 2**32:
+        raise ValueError("seed must be in [0, 2**32)")
+    random.seed(seed)
+    np.random.seed(seed)
+    return np.random.default_rng(seed)
+
+
+def seed_values(first_seed: int, count: int) -> list[int]:
+    if count < 3:
+        raise ValueError("scientific summaries require at least 3 seeds")
+    if not 0 <= first_seed < 2**32 or first_seed + count > 2**32:
+        raise ValueError("seed range must stay within [0, 2**32)")
+    return list(range(first_seed, first_seed + count))
+
+
+def mean_std(values: list[float]) -> tuple[float, float]:
+    array = np.asarray(values, dtype=np.float64)
+    if array.size == 0:
+        raise ValueError("cannot summarize an empty sample")
+    standard_deviation = float(np.std(array, ddof=1)) if array.size > 1 else 0.0
+    return float(np.mean(array)), standard_deviation
 
 
 def synthetic_task(task: int, seed: int, samples: int = 180, spread: float = 0.28) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:

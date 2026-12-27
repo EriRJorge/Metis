@@ -3,260 +3,647 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MNM — Live Dynamic Graph</title>
+<title>The Metis Neural Model — Spatial Graph Diagnostics</title>
 <style>
-  :root { color-scheme: dark; --bg:#0b1018; --panel:#121a26; --line:#29374a; --text:#e8eef7; --muted:#9aabc0; --mint:#61e6c0; --blue:#83b7ff; --amber:#ffc46b; }
+  :root { color-scheme:dark; --bg:#0d1117; --panel:#131922; --panel-2:#171f29; --line:rgba(255,255,255,.09); --text:#e5eaf0; --muted:#9aa6b2; --quiet:#707d89; --blue:#5b8ec9; --teal:#3ba39b; --amber:#d99a3a; --red:#c95151; --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Consolas,monospace; --sans:Inter,system-ui,-apple-system,"Segoe UI",sans-serif; }
   * { box-sizing:border-box; }
-  body { margin:0; background:radial-gradient(ellipse at 50% 0,#172436 0,var(--bg) 62%); color:var(--text); font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; }
-  header { padding:22px clamp(16px,4vw,48px) 14px; display:flex; align-items:end; justify-content:space-between; gap:18px; }
-  h1 { margin:0; font-size:clamp(22px,3vw,32px); letter-spacing:-.04em; }
-  header p { margin:5px 0 0; color:var(--muted); }
-  .tag { border:1px solid #315044; color:var(--mint); border-radius:99px; padding:5px 10px; white-space:nowrap; font-size:12px; }
-  main { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:14px; padding:0 clamp(12px,3vw,36px) 30px; }
-  .stage,.panel { background:linear-gradient(150deg,#141d2a,#0e1520); border:1px solid var(--line); border-radius:15px; box-shadow:0 18px 45px #0004; overflow:hidden; }
-  .stage { min-height:500px; position:relative; }
-  canvas { width:100%; height:100%; min-height:500px; display:block; cursor:crosshair; }
-  .telemetry { position:absolute; top:12px; left:12px; right:12px; display:grid; grid-template-columns:repeat(6,minmax(70px,1fr)); gap:7px; pointer-events:none; }
-  .metric { background:#0b111bcc; border:1px solid #2b3b50; border-radius:9px; padding:7px 9px; backdrop-filter:blur(8px); }
-  .metric span { display:block; color:var(--muted); font-size:10px; text-transform:uppercase; letter-spacing:.08em; }
-  .metric b { font-variant-numeric:tabular-nums; font-size:15px; }
-  .side { display:grid; align-content:start; gap:12px; }
-  .panel { padding:15px; }
-  h2 { font-size:14px; letter-spacing:.02em; margin:0 0 12px; }
-  .buttons { display:grid; grid-template-columns:repeat(4,1fr); gap:7px; }
-  button,.file-button { appearance:none; border:1px solid #35475e; border-radius:8px; background:#1b2839; color:var(--text); padding:9px 8px; font:inherit; cursor:pointer; text-align:center; }
-  button:hover,.file-button:hover { border-color:var(--mint); background:#213448; }
-  button.primary { background:#17483e; border-color:#246a59; color:#d8fff3; }
-  .pulse { margin-top:8px; width:100%; }
-  .control { margin:13px 0 0; }
-  .control label { display:flex; justify-content:space-between; color:var(--muted); margin-bottom:5px; }
-  .control output { color:var(--text); font-variant-numeric:tabular-nums; }
-  input[type=range] { width:100%; accent-color:var(--mint); }
+  html,body { width:100%; min-height:100%; margin:0; overflow-x:hidden; scroll-behavior:smooth; }
+  body { background:var(--bg); color:var(--text); font:14px/1.55 var(--sans); }
+  a { color:#9bb8d5; text-decoration:none; }
+  a:hover { color:#d7e5f3; text-decoration:underline; text-underline-offset:3px; }
+  .site-header { position:sticky; z-index:5; top:0; min-height:58px; padding:0 clamp(16px,4vw,56px); display:flex; align-items:center; justify-content:space-between; gap:20px; border-bottom:1px solid var(--line); background:rgba(13,17,23,.97); }
+  .wordmark { color:var(--text); font-size:12px; font-weight:650; letter-spacing:.035em; white-space:nowrap; }
+  .site-nav { display:flex; align-items:center; gap:clamp(12px,2.4vw,30px); }
+  .site-nav a { color:var(--muted); font-size:11px; white-space:nowrap; }
+  h1 { margin:0; font-size:clamp(34px,6vw,62px); font-weight:540; line-height:1.04; letter-spacing:-.045em; }
+  h2,h3,p { margin-top:0; }
+  .wrap { width:min(1120px,calc(100% - 40px)); margin-inline:auto; }
+  .hero { padding:clamp(56px,10vh,108px) 0 74px; border-bottom:1px solid var(--line); }
+  .eyebrow,.section-kicker { color:#93a6b8; font:10px/1.4 var(--mono); letter-spacing:.13em; text-transform:uppercase; }
+  .hero .eyebrow { margin-bottom:18px; }
+  .hero-subtitle { margin:13px 0 25px; color:#b0bac4; font-size:clamp(14px,2vw,18px); letter-spacing:.005em; }
+  .abstract { max-width:790px; margin:0; color:#c3ccd5; font-size:15px; line-height:1.8; }
+  .hero-meta { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:25px; }
+  .prototype-badge { padding:5px 8px; border:1px solid rgba(217,154,58,.42); color:#e0b66f; font:9px var(--mono); letter-spacing:.075em; }
+  .scope-label { color:var(--muted); font-size:11px; }
+  .cta-row { display:flex; flex-wrap:wrap; gap:9px; margin-top:30px; }
+  .cta { display:inline-flex; min-height:38px; align-items:center; justify-content:center; padding:8px 13px; border:1px solid #4b5d70; border-radius:4px; color:var(--text); font-size:12px; }
+  .cta.primary { background:#202b38; border-color:#677b8f; }
+  .cta:hover { background:#1b2631; text-decoration:none; }
+  .research-section { padding:68px 0; border-bottom:1px solid var(--line); scroll-margin-top:72px; }
+  .section-head { max-width:760px; margin-bottom:28px; }
+  .section-kicker { margin-bottom:8px; }
+  .section-title { margin:0 0 10px; font-size:clamp(24px,3.5vw,34px); font-weight:530; line-height:1.2; letter-spacing:-.03em; }
+  .section-intro { max-width:720px; margin:0; color:var(--muted); font-size:13px; line-height:1.75; }
+  .motivation-grid,.walkthrough-grid,.usecase-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; }
+  .info-card { min-width:0; padding:17px; border:1px solid var(--line); background:var(--panel); }
+  .info-card h3 { margin:0 0 8px; font-size:13px; font-weight:590; }
+  .info-card p { margin:0; color:var(--muted); font-size:12px; line-height:1.7; }
+  .card-index { display:block; margin-bottom:13px; color:#8292a1; font:9px var(--mono); letter-spacing:.08em; }
+  .walkthrough-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .equation { display:block; margin:12px 0 0; padding:10px 11px; overflow-x:auto; border-left:2px solid #50677e; background:#0f141b; color:#d4dde6; font:11px/1.65 var(--mono); white-space:pre-wrap; }
+  .equation-note { margin:9px 0 0!important; color:#8794a1!important; font-size:10px!important; }
+  .caveat { margin-top:17px; padding:12px 14px; border:1px solid rgba(217,154,58,.28); color:#c5b89f; font-size:11px; line-height:1.65; }
+  .console-section { padding:58px 0 64px; border-bottom:1px solid var(--line); scroll-margin-top:70px; }
+  .console-title-row { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px; margin-bottom:8px; }
+  .console-title-row .section-title { margin:0; }
+  .console-caption { max-width:800px; margin:0 0 18px; color:var(--muted); font-size:12px; }
+  .state { border:1px solid var(--line); color:#c3ccd5; padding:5px 8px; white-space:nowrap; font:10px/1.2 var(--mono); letter-spacing:.08em; }
+  .state::before { content:""; display:inline-block; width:6px; height:6px; margin:0 7px 1px 0; background:var(--blue); }
+  .state.snapshot::before { background:var(--amber); }
+  .console-grid { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 318px; gap:10px; }
+  .stage,.panel { background:var(--panel); border:1px solid var(--line); overflow:hidden; }
+  .stage { height:min(74vh,780px); min-height:540px; position:relative; }
+  #graph { width:100%; height:100%; display:block; cursor:crosshair; touch-action:none; }
+  .telemetry { position:absolute; z-index:1; top:0; left:0; right:0; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); background:rgba(19,25,34,.96); border-bottom:1px solid var(--line); pointer-events:none; }
+  .metric { min-width:0; padding:7px 9px 6px; border-right:1px solid var(--line); }
+  .metric:last-child { border-right:0; }
+  .metric span { display:block; color:var(--muted); font-size:9px; text-transform:uppercase; letter-spacing:.075em; white-space:nowrap; }
+  .metric b { display:block; margin-top:1px; color:var(--text); font:12px/1.3 var(--mono); font-variant-numeric:tabular-nums; }
+  .side { min-height:0; display:grid; grid-template-rows:auto auto minmax(126px,.7fr) minmax(150px,1fr); gap:8px; }
+  .panel { min-width:0; padding:10px 11px; }
+  h2 { margin:0 0 8px; color:#d5dce4; font-size:10px; font-weight:600; letter-spacing:.1em; text-transform:uppercase; }
+  .buttons { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; }
+  button,.file-button { appearance:none; border:1px solid var(--line); border-radius:4px; background:#19212b; color:var(--text); padding:7px 8px; font:11px/1.2 var(--sans); cursor:pointer; text-align:center; }
+  button:hover,.file-button:hover { border-color:#718398; background:#1d2834; }
+  button:disabled,input:disabled { cursor:not-allowed; opacity:.48; }
+  button:focus-visible,.file-button:focus-visible,input:focus-visible { outline:2px solid #83a9cf; outline-offset:2px; }
+  button.primary { background:#202b38; border-color:#546578; color:#f0f3f6; }
+  .file-button,.pulse { display:block; width:100%; margin-top:6px; }
   input[type=file] { display:none; }
-  .file-button { display:block; margin-top:10px; }
-  .inspect { min-height:92px; color:var(--muted); overflow-wrap:anywhere; }
-  .inspect strong { color:var(--text); }
-  .inspect code { color:var(--amber); }
-  .hint { color:var(--muted); font-size:12px; margin:10px 0 0; }
-  footer { grid-column:1/-1; text-align:center; color:#71839a; font-size:12px; padding-top:3px; }
-  @media(max-width:900px) { main { grid-template-columns:1fr; } .stage,canvas { min-height:62vh; } .side { grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); } }
-  @media(max-width:620px) { .telemetry { grid-template-columns:repeat(3,1fr); } .metric { padding:5px 7px; } .metric b { font-size:13px; } header { align-items:start; flex-direction:column; } }
+  .control { margin:10px 0 0; }
+  .control label { display:flex; justify-content:space-between; gap:10px; color:var(--muted); font-size:11px; margin-bottom:5px; }
+  .control output { color:var(--text); font:10px var(--mono); font-variant-numeric:tabular-nums; }
+  input[type=range] { display:block; width:100%; height:10px; margin:0; appearance:none; background:transparent; cursor:pointer; }
+  input[type=range]::-webkit-slider-runnable-track { height:2px; background:#65717d; }
+  input[type=range]::-moz-range-track { height:2px; background:#65717d; }
+  input[type=range]::-webkit-slider-thumb { width:9px; height:9px; margin-top:-3.5px; appearance:none; border:1px solid #d7e0e8; border-radius:1px; background:#7c9bb8; }
+  input[type=range]::-moz-range-thumb { width:7px; height:7px; border:1px solid #d7e0e8; border-radius:1px; background:#7c9bb8; }
+  .trace-panel { display:grid; grid-template-rows:auto minmax(0,1fr) auto; }
+  #energyTrace { display:block; width:100%; height:120px; min-height:82px; }
+  .trace-note { display:flex; justify-content:space-between; color:var(--quiet); font:9px var(--mono); }
+  .inspect { min-height:0; color:var(--muted); overflow-wrap:anywhere; }
+  .inspect-empty { padding:10px 0; color:var(--quiet); font-size:11px; }
+  .kv { display:grid; grid-template-columns:88px minmax(0,1fr); gap:5px 8px; margin:0; font-size:11px; }
+  .kv dt { color:var(--muted); }
+  .kv dd { margin:0; color:var(--text); font:10px/1.45 var(--mono); font-variant-numeric:tabular-nums; }
+  .archive-tag { display:inline-block; margin:0 3px 3px 0; padding:2px 5px; border:1px solid var(--line); border-radius:3px; background:#19212b; color:#c7d5e3; font:9px var(--mono); cursor:pointer; }
+  .archive-tag:hover { border-color:#718398; color:#fff; }
+  .hint { color:var(--quiet); font-size:10px; margin:7px 0 0; }
+  .console-legend { margin-top:8px; color:#aab4be; font-size:10px; text-align:center; }
+  .benchmark-note { margin:0 0 18px; padding:11px 13px; border-left:2px solid #7c6b45; background:#171b20; color:#c6b995; font-size:11px; line-height:1.65; }
+  .results-table-wrap { overflow-x:auto; border:1px solid var(--line); }
+  .results-table { width:100%; min-width:730px; border-collapse:collapse; background:var(--panel); font-size:11px; }
+  .results-table caption { padding:12px; color:#d5dce4; font-size:12px; font-weight:600; text-align:left; }
+  .results-table th,.results-table td { padding:9px 10px; border-top:1px solid var(--line); text-align:left; vertical-align:top; }
+  .results-table th { color:#b8c4ce; font:9px var(--mono); letter-spacing:.04em; text-transform:uppercase; }
+  .results-table td { color:var(--muted); line-height:1.55; }
+  .results-table td:first-child { color:var(--text); white-space:nowrap; }
+  .figure-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:18px; }
+  figure { min-width:0; margin:0; padding:10px; border:1px solid var(--line); background:var(--panel); }
+  figure img { display:block; width:100%; height:auto; border:1px solid rgba(255,255,255,.05); }
+  figcaption { padding:9px 2px 1px; color:var(--muted); font-size:10px; line-height:1.6; }
+  figcaption strong { color:#d5dce4; font-weight:570; }
+  .results-links { display:flex; flex-wrap:wrap; gap:14px; margin-top:14px; color:var(--muted); font-size:11px; }
+  .usecase-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .usecase-grid .info-card { border-top:2px solid #45596d; }
+  .site-footer { padding:28px 0 34px; background:#0a0e13; }
+  .footer-inner { display:flex; flex-wrap:wrap; justify-content:space-between; gap:18px; }
+  .footer-note { max-width:520px; margin:0; color:var(--quiet); font-size:10px; line-height:1.7; }
+  .footer-links { display:flex; flex-wrap:wrap; gap:16px; align-items:flex-start; }
+  .footer-links a { font-size:11px; }
+  @media(max-width:900px) { .console-grid { grid-template-columns:minmax(0,1fr) 290px; gap:7px; } .metric { padding:6px 5px; } .metric span { font-size:8px; } .stage { height:68vh; } }
+  @media(max-width:700px) { .site-header { align-items:flex-start; padding-top:11px; padding-bottom:11px; } .site-nav { gap:10px; flex-wrap:wrap; justify-content:flex-end; } .site-nav a { font-size:10px; } .console-grid { grid-template-columns:minmax(0,1fr) 250px; } .telemetry { grid-template-columns:repeat(3,minmax(0,1fr)); } .metric:nth-child(3) { border-right:0; } .metric:nth-child(n+4) { border-top:1px solid var(--line); } .stage { height:62vh; min-height:460px; } .motivation-grid,.usecase-grid { grid-template-columns:1fr; } }
+  @media(max-width:560px) { .wrap { width:calc(100% - 28px); } .site-header { position:relative; display:block; } .site-nav { margin-top:8px; justify-content:flex-start; } .hero { padding:50px 0; } .research-section { padding:48px 0; } .walkthrough-grid,.figure-grid { grid-template-columns:1fr; } .console-grid { grid-template-columns:minmax(0,1fr); } .stage { height:65vh; min-height:420px; } .side { grid-template-columns:1fr 1fr; grid-template-rows:auto auto; } .side .panel:last-child { grid-column:1/-1; } .console-caption { line-height:1.65; } }
 </style>
 </head>
 <body>
-<header>
-  <div><h1>The Metis Neural Model</h1><p>Spatial dynamic graph · live structural learning demo</p></div>
-  <span class="tag">LOCAL · NO SERVER · NO DEPENDENCIES</span>
+<header class="site-header">
+  <a class="wordmark" href="#overview">MNM <span aria-hidden="true">/</span> Metis Neural Model</a>
+  <nav class="site-nav" aria-label="Research sections">
+    <a href="#motivation">Motivation</a><a href="#mechanics">Mechanics</a><a href="#console">Console</a><a href="#benchmarks">Benchmarks</a>
+  </nav>
 </header>
-<main>
-  <section class="stage" aria-label="Interactive graph canvas">
-    <canvas id="graph" aria-label="MNM graph visualization"></canvas>
-    <div class="telemetry" aria-live="polite">
-      <div class="metric"><span>Active Nodes</span><b id="nodes">0</b></div>
-      <div class="metric"><span>Total Edges</span><b id="edges">0</b></div>
-      <div class="metric"><span>Merges</span><b id="merges">0</b></div>
-      <div class="metric"><span>Splits</span><b id="splits">0</b></div>
-      <div class="metric"><span>Compression</span><b id="compression">1.00×</b></div>
-      <div class="metric"><span>Energy U(t)</span><b id="energy">0.00</b></div>
+<section id="overview" class="hero">
+  <div class="wrap">
+    <p class="eyebrow">Research prototype · dynamic graph learning</p>
+    <h1>The Metis Neural Model</h1>
+    <p class="hero-subtitle">Spatial graph dynamics for adaptive representations</p>
+    <p class="abstract">MNM is an experimental neural architecture in which signals propagate through a sparse, spatially embedded graph. Structural mass modulates node motion; proximity, persistent co-activation, and functional similarity jointly gate coalescence; and contradiction metrics can trigger fission. The prototype asks whether these mechanisms can support compression and continual adaptation while preserving inspectable constituent structure. The benchmark results presented here are limited to synthetic tasks and do not establish an advantage over established methods.</p>
+    <div class="hero-meta">
+      <span class="prototype-badge">PROTOTYPE · NOT VALIDATED AT SCALE</span>
+      <span class="scope-label">CPU-oriented research implementation · synthetic benchmark tasks</span>
     </div>
-  </section>
-  <aside class="side">
-    <section class="panel">
-      <h2>Simulation controls</h2>
-      <div class="buttons">
-        <button id="play" class="primary">Play</button><button id="step">Step</button><button id="reset">Reset</button>
-        <label class="file-button" for="load">Load snapshot</label><input id="load" type="file" accept="application/json,.json">
-      </div>
-      <button id="pulse" class="pulse">Fire Concept Pulse</button>
-      <p class="hint">Click a node in the graph to inspect its preserved constituent pointers.</p>
-    </section>
-    <section class="panel">
-      <h2>Model dynamics</h2>
-      <div class="control"><label for="attraction">Attraction <output id="attractionOut"></output></label><input id="attraction" type="range" min="0" max="0.12" step="0.002" value="0.035"></div>
-      <div class="control"><label for="repulsion">Repulsion <output id="repulsionOut"></output></label><input id="repulsion" type="range" min="0" max="0.08" step="0.002" value="0.018"></div>
-      <div class="control"><label for="merge">Merge Radius (ε_merge) <output id="mergeOut"></output></label><input id="merge" type="range" min="0.035" max="0.38" step="0.005" value="0.13"></div>
-      <div class="control"><label for="decay">Distance Decay (λ) <output id="decayOut"></output></label><input id="decay" type="range" min="0.15" max="1.8" step="0.05" value="0.75"></div>
-    </section>
-    <section class="panel">
-      <h2>Selected node</h2>
-      <div id="inspect" class="inspect">Select a glowing node to view its mass, activation, and child pointers.</div>
-      <p id="status" class="hint">Interactive JavaScript simulation ready.</p>
-    </section>
-  </aside>
-  <footer>Node radius ∝ structural mass · edge brightness ∝ weight × distance decay · coalescence preserves child identity</footer>
-</main>
+    <div class="cta-row">
+      <a class="cta primary" href="#console">Explore Live Simulation <span aria-hidden="true">&nbsp;↓</span></a>
+      <a class="cta" href="docs/MNM_SPEC.md">Read the Spec</a>
+    </div>
+  </div>
+</section>
+
+<section id="motivation" class="research-section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="section-kicker">01 / Research motivation</p>
+      <h2 class="section-title">Why study a changing topology?</h2>
+      <p class="section-intro">A fixed network is a useful and effective baseline, but its topology does not directly represent which units have become related concepts or how those concepts were assembled. MNM explores explicit structural adaptation as a testable alternative—not as a claim that dynamic graphs are universally better.</p>
+    </div>
+    <div class="motivation-grid">
+      <article class="info-card"><span class="card-index">LIMITATION UNDER STUDY · 01</span><h3>Interference across tasks</h3><p>When parameters are updated for a new task, previously useful representations can be overwritten. Replay, regularization, and architectural methods address this in different ways; MNM tests whether inertial structural mass and fission add another mechanism.</p></article>
+      <article class="info-card"><span class="card-index">LIMITATION UNDER STUDY · 02</span><h3>Hidden structure is implicit</h3><p>Units in a fixed topology do not inherently carry an explicit history of the concepts they represent. Coalescence with preserved child pointers provides a hierarchy that can be inspected and evaluated for semantic coherence.</p></article>
+      <article class="info-card"><span class="card-index">ENGINEERING TRADE-OFF · 03</span><h3>Work follows connectivity</h3><p>Dense layers traverse their configured matrices; sparse and dynamic graphs add indexing and structural-update costs. MNM's compression hypothesis is useful only if reduced active traversal offsets those costs in measured runtime, memory, and accuracy.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="mechanics" class="research-section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="section-kicker">02 / Model mechanics</p>
+      <h2 class="section-title">From local signals to structural change</h2>
+      <p class="section-intro">The equations below are drawn from the repository's authoritative specification. Static Snapshot Mode replays recorded Python state; Live Python mode propagates real packaged-digits samples through the Python graph and returns updated state.</p>
+    </div>
+    <div class="walkthrough-grid">
+      <article class="info-card">
+        <span class="card-index">01 · SPATIAL SIGNAL</span><h3>Distance-decayed communication</h3>
+        <p>Each directed edge carries a weighted activation. Euclidean distance attenuates that signal exponentially, so spatial arrangement affects graph communication.</p>
+        <code class="equation">dᵢⱼ(t) = ‖pᵢ(t) − pⱼ(t)‖₂
+φ(d) = exp(−d / λ)
+Sᵢ→ⱼ(t) = cᵢⱼ(t) · wᵢⱼ(t) · aᵢ(t) · φ(dᵢⱼ(t))</code>
+      </article>
+      <article class="info-card">
+        <span class="card-index">02 · STRUCTURAL MASS</span><h3>Inertia modulates drift</h3>
+        <p>Attractive and repulsive forces update position. Greater mass reduces displacement under the same net force, giving composite nodes a distinct structural timescale.</p>
+        <code class="equation">pᵢ(t+1) = pᵢ(t) + (η / mᵢ(t))
+             · ∑ⱼ [F_att,ᵢⱼ(t) + F_rep,ᵢⱼ(t)]</code>
+      </article>
+      <article class="info-card">
+        <span class="card-index">03 · COMPOUND COALESCENCE</span><h3>Three independent gates</h3>
+        <p>Spatial closeness is not sufficient. A pair must also show persistent co-activation and similar outgoing function before it can coalesce.</p>
+        <code class="equation">dᵢⱼ &lt; ε_merge
+āᵢⱼ &gt; τ_persist   (EWMA over T_w)
+sim(i,j) = (w_out,i · w_out,j) /
+           (‖w_out,i‖₂ ‖w_out,j‖₂) &gt; τ_sim</code>
+      </article>
+      <article class="info-card">
+        <span class="card-index">04 · CONSTITUENT ARCHIVE</span><h3>Keep the path to a macro-node</h3>
+        <p>A merge creates a parent while child identities remain available through constituent pointers. This makes hierarchy inspectable rather than replacing children with an opaque aggregate.</p>
+        <code class="equation">m_k = m_i + m_j
+p_k = (m_i p_i + m_j p_j) / (m_i + m_j)
+C_k = {i, j}</code>
+      </article>
+      <article class="info-card">
+        <span class="card-index">05 · CONTRADICTION &amp; FISSION</span><h3>Unpack when evidence conflicts</h3>
+        <p>Error variance and directional disagreement in recent gradients are candidate signals that a macro-node combines incompatible behavior. The specification also requires displacement hysteresis and a merge cooldown.</p>
+        <code class="equation">ℰ_k = 1 − ‖∑_(g∈H_k) g‖₂ / ∑_(g∈H_k) ‖g‖₂
+V_k &gt; τ_split  or  ℰ_k &gt; τ_grad
+p_k1 = p_k + δ û,  p_k2 = p_k − δ û
+δ &gt; ε_merge  +  post-fission cooldown</code>
+      </article>
+      <article class="info-card">
+        <span class="card-index">DIAGNOSTIC · NOT A PROOF</span><h3>Lyapunov-like potential</h3>
+        <p>The specification's Eq. (18) is retained above. The runtime trace instead uses the force-consistent antiderivative below for the activation-dependent attraction and softened repulsion actually integrated by the Python model. It is diagnostic telemetry, not a convergence proof.</p>
+        <code class="equation">U(t) = ∑_(i,j)∈E [½ α |wᵢⱼ| dᵢⱼ²
+                    + γ_wire dᵢⱼ]
+     + ∑_(i&lt;j) β / (dᵢⱼ + ε)</code>
+        <code class="equation">U_force = ∑ α aᵢ aⱼ max(0,wᵢⱼ)
+  [d − ε ln(1+d/ε)]
+  − ∑ β [ln(1+d/ε) + ε/(d+ε) − 1]</code>
+      </article>
+    </div>
+    <p class="caveat"><strong>Diagnostic boundary:</strong> the local Python backend runs the graph and six-class readout on scikit-learn's packaged handwritten digits, one task at a time (0–1, then 2–3, then 4–5), without raw-example replay. This small prototype experiment is separate from the synthetic Phase 1–3 benchmark table; its Lyapunov-like energy is not a convergence proof.</p>
+  </div>
+</section>
+
+<section id="console" class="console-section">
+  <div class="wrap">
+    <div class="console-title-row">
+      <div><p class="section-kicker">03 / Interactive instrument</p><h2 class="section-title">Live diagnostic console</h2></div>
+      <span class="state snapshot" id="stateBadge">STATE: SNAPSHOT</span>
+    </div>
+    <p class="console-caption">Static Snapshot Mode loads the committed Python snapshot for GitHub Pages or a selected <code>.json</code> file; it is read-only. Select <strong>Use Live Python Backend</strong> while serving this page with <code>python server.py</code> to train on packaged real digits and render Python snapshots.</p>
+    <div class="console-grid">
+      <section class="stage" aria-label="Interactive graph canvas">
+        <canvas id="graph" aria-label="MNM graph visualization"></canvas>
+        <div class="telemetry" aria-live="polite">
+          <div class="metric"><span>Active Nodes |V|</span><b id="nodes">0</b></div>
+          <div class="metric"><span>Edges |E|</span><b id="edges">0</b></div>
+          <div class="metric"><span>Merges</span><b id="merges">0</b></div>
+          <div class="metric"><span>Splits</span><b id="splits">0</b></div>
+          <div class="metric"><span>Compression C(t)</span><b id="compression">1.00</b></div>
+          <div class="metric"><span>Potential U(t)</span><b id="energy">0.00</b></div>
+        </div>
+      </section>
+      <aside class="side">
+        <section class="panel">
+          <h2>Transport &amp; intervention</h2>
+          <div class="buttons"><button id="play" class="primary">Play</button><button id="step">Step</button><button id="reset">Reset</button></div>
+          <button id="backendMode" class="file-button">Use Live Python Backend</button>
+          <label class="file-button" for="load">Load Snapshot (.json)</label><input id="load" type="file" accept="application/json,.json">
+          <button id="pulse" class="pulse">Inject Stimulus Pulse</button>
+        </section>
+        <section class="panel">
+          <h2>Model parameters</h2>
+          <div class="control"><label for="attraction">Attraction <output id="attractionOut"></output></label><input id="attraction" type="range" min="0" max="0.12" step="0.002" value="0.035"></div>
+          <div class="control"><label for="repulsion">Repulsion <output id="repulsionOut"></output></label><input id="repulsion" type="range" min="0" max="0.08" step="0.002" value="0.018"></div>
+          <div class="control"><label for="merge">Merge Radius (ε_merge) <output id="mergeOut"></output></label><input id="merge" type="range" min="0.035" max="0.6" step="0.005" value="0.13"></div>
+          <div class="control"><label for="decay">Distance Decay (λ) <output id="decayOut"></output></label><input id="decay" type="range" min="0.15" max="8" step="0.05" value="0.75"></div>
+        </section>
+        <section class="panel trace-panel">
+          <h2>U(t) energy trace</h2>
+          <canvas id="energyTrace" aria-label="Potential energy over simulation ticks"></canvas>
+          <div class="trace-note"><span>Earlier</span><span>— structural event</span><span>Current</span></div>
+        </section>
+        <section class="panel">
+          <h2>Node inspector</h2>
+          <div id="inspect" class="inspect"><div class="inspect-empty">Select a node to inspect its state and archive.</div></div>
+          <p id="status" class="hint">Interactive simulation ready.</p>
+        </section>
+      </aside>
+    </div>
+    <p class="console-legend">Visual encoding: Node area ∝ mass mᵢ&nbsp; | &nbsp;Color: mass tier (blue → teal → amber)&nbsp; | &nbsp;Edge opacity ∝ |wᵢⱼ|·exp(−dᵢⱼ/λ)&nbsp; | &nbsp;Dashed reticle: selected node</p>
+  </div>
+</section>
+
+<section id="use-cases" class="research-section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="section-kicker">04 / Potential applications</p>
+      <h2 class="section-title">Questions worth testing next</h2>
+      <p class="section-intro">These are candidate research directions, not demonstrated product capabilities. Each would require domain-specific datasets, baseline comparisons, and resource measurements.</p>
+    </div>
+    <div class="usecase-grid">
+      <article class="info-card"><span class="card-index">RESEARCH DIRECTION · A</span><h3>Continual learning</h3><p>Evaluate whether macro-node retention and contradiction-triggered fission help models adapt across changing task streams without storing raw examples.</p></article>
+      <article class="info-card"><span class="card-index">RESEARCH DIRECTION · B</span><h3>Interpretable concept clustering</h3><p>Test whether constituent trees align with expert-labeled concepts, using purity and semantic-alignment metrics rather than visual inspection alone.</p></article>
+      <article class="info-card"><span class="card-index">RESEARCH DIRECTION · C</span><h3>Constrained adaptive systems</h3><p>Measure whether sparse traversal and evolving node counts are useful on edge or CPU-constrained hardware after accounting for geometry, indexing, and update overhead.</p></article>
+    </div>
+  </div>
+</section>
+
+<section id="benchmarks" class="research-section">
+  <div class="wrap">
+    <div class="section-head">
+      <p class="section-kicker">05 / Experimental matrix</p>
+      <h2 class="section-title">Prototype benchmark observations</h2>
+      <p class="section-intro">Three local experiments compare graph compression, sequential learning, and mechanism ablations. The matrix is falsifiable; the values below are only the recorded quick-run observations.</p>
+    </div>
+    <p class="benchmark-note"><strong>Scope and caveat:</strong> every result in the table and figures below is a prototype benchmark on synthetic tasks from one quick run (seed 7). These figures are not multi-seed estimates and do not establish that MNM outperforms either baseline. Phase 4 is a separate packaged handwritten-digits demonstration, not a result in this synthetic matrix; see its <a href="results/phase4_real_data.json">metrics</a> and <a href="results/phase4_demo_snapshot.json">snapshot</a>. The browser energy trace is Lyapunov-like diagnostic telemetry, not a convergence proof. See the exact generated <a href="results/summary_table.md">summary_table.md</a>.</p>
+    <div class="results-table-wrap">
+      <table class="results-table">
+        <caption>Table III summary · recorded synthetic quick run, seed 7</caption>
+        <thead><tr><th>Phase / system</th><th>Accuracy / NMI</th><th>Retention / forgetting</th><th>Structural metrics</th></tr></thead>
+        <tbody>
+          <tr><td>Phase 1 clustering</td><td>NMI 0.847</td><td>Compression 0.167</td><td>10 active nodes; 10 edges</td></tr>
+          <tr><td>Phase 2 Fixed-Topology MLP</td><td>T₃ accuracy 0.694</td><td>T₁ after T₃ 0.389; BWT 0.083; forgetting −0.111</td><td>73 active parameters; 54 MACs/sample</td></tr>
+          <tr><td>Phase 2 Dynamic Sparse</td><td>T₃ accuracy 0.667</td><td>T₁ after T₃ 0.333; BWT 0.056; forgetting −0.056</td><td>73 active parameters; 54 MACs/sample</td></tr>
+          <tr><td>Phase 2 MNM Prototype Graph</td><td>T₃ accuracy 1.000</td><td>T₁ after T₃ 0.944; BWT −0.014; forgetting 0.028</td><td>Prototype graph readout; not directly parameter-matched</td></tr>
+          <tr><td>Phase 3 Full MNM</td><td>Accuracy 1.000</td><td>T₁ forgetting 0.083</td><td>150 nodes; 1192 edges; 54 merges; 51 splits</td></tr>
+          <tr><td>Phase 3 No distance decay</td><td>Accuracy 0.972</td><td>T₁ forgetting 0.083</td><td>147 nodes; 850 edges; 34 merges; 28 splits</td></tr>
+          <tr><td>Phase 3 No compound coalescence</td><td>Accuracy 0.972</td><td>T₁ forgetting 0.139</td><td>153 nodes; 700 edges; no merges or splits</td></tr>
+          <tr><td>Phase 3 No fission</td><td>Accuracy 0.972</td><td>T₁ forgetting 0.056</td><td>121 nodes; 462 edges; 32 merges; no splits</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="benchmark-note"><strong>Separate Phase 4 real-data run (seed 7):</strong> the packaged-digits stream used 812 training examples and 271 held-out test examples. T₁ test accuracy fell from 0.489 after T₁ to 0.000 after T₃; T₃ accuracy was 0.505. The run recorded 103 merges and 103 fissions, with both error-variance and gradient-conflict triggers observed. This substantial forgetting and structural oscillation are reported without tuning and are not part of the synthetic Table III matrix. See <a href="results/phase4_real_data.json">Phase 4 metrics</a> and the <a href="results/phase4_demo_snapshot.json">recorded training snapshot</a>.</p>
+    <div class="figure-grid">
+      <figure><img src="results/compression_curve.png" alt="Synthetic Phase 1 active nodes and cluster NMI over simulation ticks" loading="lazy"><figcaption><strong>Compression and cluster quality.</strong> Phase 1 synthetic concepts; quick-run configuration starts with 60 nodes. Active count and NMI are diagnostic observations, not evidence of general clustering performance.</figcaption></figure>
+      <figure><img src="results/continual_retention.png" alt="T1 accuracy retention after sequential synthetic tasks for three methods" loading="lazy"><figcaption><strong>Continual retention.</strong> T₁ test accuracy after T₁, T₂, and T₃ on the included synthetic task stream. One quick-run seed; no confidence intervals.</figcaption></figure>
+      <figure><img src="results/ablation_summary.png" alt="Accuracy, active edge count, structural event rate, and forgetting across four MNM ablations" loading="lazy"><figcaption><strong>Mechanism ablations.</strong> Synthetic task accuracy, edges, merge/split event rate, and T₁ forgetting for the recorded quick run. Differences are descriptive and seed-sensitive.</figcaption></figure>
+      <figure><img src="results/energy_stability.png" alt="Lyapunov-like potential diagnostic and cumulative structural events over ticks" loading="lazy"><figcaption><strong>Energy and structural events.</strong> The benchmark's potential-energy diagnostic and event history on synthetic data. It is Lyapunov-like; the plot does not prove monotonic convergence or stability.</figcaption></figure>
+    </div>
+    <div class="results-links"><a href="results/metrics.json">Raw metrics (JSON)</a><a href="results/demo_snapshot.json">Recorded graph snapshot (JSON)</a><a href="README.md">Benchmark instructions</a></div>
+  </div>
+</section>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <p class="footer-note">MNM is a research prototype. Interpret the synthetic benchmark and browser console within their stated scope. No external services, tracking scripts, or runtime dependencies are used by this page.</p>
+    <nav class="footer-links" aria-label="Reproducibility resources">
+      <a href="README.md">README &amp; commands</a><a href="docs/MNM_SPEC.md">Authoritative specification</a><a href="DESIGN.md">Implementation design</a><a href="AUDIT_REPORT.md">Scientific audit</a>
+    </nav>
+  </div>
+</footer>
 <script>
 (() => {
   "use strict";
   const canvas = document.getElementById("graph"), context = canvas.getContext("2d");
-  const ui = Object.fromEntries(["nodes","edges","merges","splits","compression","energy","inspect","status","play","step","reset","pulse","load","attraction","repulsion","merge","decay","attractionOut","repulsionOut","mergeOut","decayOut"].map(id => [id,document.getElementById(id)]));
-  let nodes = [], edges = [], pairActivation = new Map(), nextId = 0, initialNodes = 0, merges = 0, splits = 0, tick = 0, playing = false, selected = null, pulses = [], lastTime = 0, animation = 0, viewSpan = 1.8;
+  const trace = document.getElementById("energyTrace"), traceContext = trace.getContext("2d");
+  const ui = Object.fromEntries(["nodes","edges","merges","splits","compression","energy","inspect","status","play","step","reset","pulse","load","backendMode","attraction","repulsion","merge","decay","attractionOut","repulsionOut","mergeOut","decayOut","stateBadge"].map(id => [id,document.getElementById(id)]));
+  let nodes = [], edges = [], energyHistory = [], initialNodes = 0, merges = 0, splits = 0, tick = 0, playing = false, selected = null, pulses = [], lastTime = 0, animation = 0;
+  let camera = {x:0,y:0,scale:100}, panOffset = {x:0,y:0}, cameraReady = false, cameraFrameQueued = false, drag = null, executionMode = "static", backendBusy = false, energyOverride = null, structuralEventCount = 0;
   const value = id => Number(ui[id].value);
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
   const active = () => nodes.filter(n => n.active);
-  function addNode(x,y,mass=1,activation=Math.random()*0.18) {
-    const n={id:nextId++,x,y,vx:0,vy:0,mass,activation,children:[],active:true,history:0,errorMean:0,errorVariance:0,errorN:0,created:tick}; nodes.push(n); return n;
+  const byId = id => nodes.find(n => n.id === id);
+  const byActive = id => { const node=byId(id);return Boolean(node&&node.active); };
+  const clamp = (number,min,max) => Math.max(min,Math.min(max,number));
+  function setModeControls() {
+    const live=executionMode==="python";
+    for(const id of ["play","step","pulse","attraction","repulsion","merge","decay"])ui[id].disabled=!live;
   }
-  function connect(a,b,w=0.45) {
-    if(a.id===b.id) return;
-    const found=edges.find(e=>e.source===a.id&&e.target===b.id);
-    if(found) { found.connected=true; found.weight=w; } else edges.push({source:a.id,target:b.id,weight:w,connected:true});
-  }
-  function initialize() {
-    playing=false; ui.play.textContent="Play"; nodes=[]; edges=[]; pairActivation=new Map(); nextId=0; tick=0; merges=0; splits=0; selected=null; pulses=[];
-    const centers=[[-.52,-.28],[.43,-.4],[-.05,.48]];
-    for(let i=0;i<42;i++) { const c=centers[i%3]; addNode(c[0]+(Math.random()-.5)*.33,c[1]+(Math.random()-.5)*.33,1,Math.random()*.3); }
-    initialNodes=nodes.length;
-    for(let i=0;i<nodes.length;i++) for(let j=i+1;j<nodes.length;j++) {
-      if(distance(nodes[i],nodes[j])<.28) { connect(nodes[i],nodes[j],.58); connect(nodes[j],nodes[i],.58); }
-    }
-    ui.status.textContent="Fresh JavaScript simulation · click Play or Step.";
+  function initializeStatic() {
+    playing=false;executionMode="static";energyOverride=null;structuralEventCount=0;backendBusy=false;
+    ui.stateBadge.textContent="STATE: SNAPSHOT";ui.stateBadge.classList.add("snapshot");ui.backendMode.textContent="Use Live Python Backend";
+    ui.play.textContent="Play";nodes=[];edges=[];energyHistory=[];initialNodes=0;tick=0;merges=0;splits=0;selected=null;pulses=[];panOffset={x:0,y:0};cameraReady=false;
+    setModeControls();
+    ui.status.textContent="Static Snapshot Mode · load a JSON snapshot, or use Live Python Backend to execute the model.";
     draw();
   }
+  async function loadDefaultSnapshot() {
+    if(location.protocol==="file:") {
+      ui.status.textContent="Static snapshot mode · load results/demo_snapshot.json with the file picker.";
+      return;
+    }
+    try {
+      const response=await fetch("results/demo_snapshot.json",{cache:"no-store"});
+      if(!response.ok)throw new Error(`Snapshot request failed (${response.status})`);
+      const snapshot=await response.json();
+      structuralEventCount=Array.isArray(snapshot.structural_events)?snapshot.structural_events.length:0;
+      applySnapshot(snapshot,"STATE: SNAPSHOT");
+      ui.status.textContent=`Loaded results/demo_snapshot.json · ${active().length} active nodes.`;
+    } catch(error) {
+      ui.status.textContent=`Static snapshot unavailable: ${error.message} · use the JSON file picker.`;
+    }
+  }
   function fitCanvas() {
-    const rect=canvas.getBoundingClientRect(), dpr=Math.min(window.devicePixelRatio||1,2);
-    canvas.width=Math.max(1,Math.floor(rect.width*dpr)); canvas.height=Math.max(1,Math.floor(rect.height*dpr));
-    context.setTransform(dpr,0,0,dpr,0,0); draw();
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    for(const [element,ctx] of [[canvas,context],[trace,traceContext]]) {
+      const rect=element.getBoundingClientRect(),width=Math.max(1,Math.floor(rect.width*dpr)),height=Math.max(1,Math.floor(rect.height*dpr));
+      if(element.width!==width||element.height!==height) { element.width=width;element.height=height; }
+      ctx.setTransform(dpr,0,0,dpr,0,0);
+    }
+    draw();
+  }
+  function frameTarget() {
+    const list=active();
+    if(!list.length)return {x:0,y:0,scale:100};
+    const xs=list.map(n=>n.x),ys=list.map(n=>n.y),minX=Math.min(...xs),maxX=Math.max(...xs),minY=Math.min(...ys),maxY=Math.max(...ys);
+    const centerX=(minX+maxX)/2,centerY=(minY+maxY)/2;
+    const width=Math.max(maxX-minX,.45),height=Math.max(maxY-minY,.45);
+    const availableWidth=Math.max(100,canvas.clientWidth-76),availableHeight=Math.max(100,canvas.clientHeight-132);
+    const scale=clamp(Math.min(availableWidth/(width/.63),availableHeight/(height/.63)),28,900);
+    return {x:centerX+panOffset.x,y:centerY+panOffset.y,scale};
   }
   function screen(n) {
-    const w=canvas.clientWidth,h=canvas.clientHeight, pad=42;
-    return {x:w/2+n.x/viewSpan*(w/2-pad),y:h/2+n.y/viewSpan*(h/2-pad)};
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    return {x:w/2+(n.x-camera.x)*camera.scale,y:h/2+(n.y-camera.y)*camera.scale};
+  }
+  function niceStep(raw) {
+    const power=Math.pow(10,Math.floor(Math.log10(Math.max(raw,1e-9)))),fraction=raw/power;
+    return (fraction<=1?1:fraction<=2?2:fraction<=5?5:10)*power;
+  }
+  function drawGrid(w,h) {
+    const left=camera.x-w/(2*camera.scale),right=camera.x+w/(2*camera.scale);
+    const top=camera.y-h/(2*camera.scale),bottom=camera.y+h/(2*camera.scale);
+    const step=niceStep(86/camera.scale);
+    context.save();context.font="9px monospace";context.lineWidth=1;
+    for(let x=Math.floor(left/step)*step;x<=right;x+=step) {
+      const sx=w/2+(x-camera.x)*camera.scale;
+      context.beginPath();context.moveTo(sx,0);context.lineTo(sx,h);context.strokeStyle=Math.abs(x)<step*.01?"rgba(220,230,240,.14)":"rgba(255,255,255,.035)";context.stroke();
+      if(sx>4&&sx<w-24) { context.fillStyle="#77838f";context.fillText(x.toFixed(step<1?2:0),sx+3,h-31); }
+    }
+    for(let y=Math.floor(top/step)*step;y<=bottom;y+=step) {
+      const sy=h/2+(y-camera.y)*camera.scale;
+      context.beginPath();context.moveTo(0,sy);context.lineTo(w,sy);context.strokeStyle=Math.abs(y)<step*.01?"rgba(220,230,240,.14)":"rgba(255,255,255,.035)";context.stroke();
+      if(sy>63&&sy<h-31) { context.fillStyle="#77838f";context.fillText(y.toFixed(step<1?2:0),7,sy-3); }
+    }
+    const bar=Math.max(45,Math.min(105,step*camera.scale)),barY=h-15,barX=15;
+    context.strokeStyle="#a7b2bd";context.lineWidth=1;context.beginPath();context.moveTo(barX,barY);context.lineTo(barX+bar,barY);context.moveTo(barX,barY-3);context.lineTo(barX,barY+3);context.moveTo(barX+bar,barY-3);context.lineTo(barX+bar,barY+3);context.stroke();
+    context.fillStyle="#a7b2bd";context.fillText(`d = ${step.toPrecision(2)}   λ = ${value("decay").toFixed(2)}`,barX,barY-6);
+    context.restore();
+  }
+  function massColor(node) {
+    if(node.errorVariance>.07||node.fissionUntil>=tick)return "#c95151";
+    if(node.mass<=1.1)return "#5b8ec9";
+    if(node.mass<=4)return "#3ba39b";
+    return "#d99a3a";
+  }
+  function drawReticle(point,radius) {
+    context.save();context.strokeStyle="#e6edf3";context.lineWidth=1;context.setLineDash([3,3]);
+    context.beginPath();context.arc(point.x,point.y,radius+4,0,Math.PI*2);context.stroke();
+    context.setLineDash([]);
+    const arm=radius+8,gap=radius+2;
+    context.beginPath();context.moveTo(point.x-arm,point.y);context.lineTo(point.x-gap,point.y);context.moveTo(point.x+gap,point.y);context.lineTo(point.x+arm,point.y);
+    context.moveTo(point.x,point.y-arm);context.lineTo(point.x,point.y-gap);context.moveTo(point.x,point.y+gap);context.lineTo(point.x,point.y+arm);context.stroke();
+    context.restore();
   }
   function draw() {
     if(!context) return;
-    const w=canvas.clientWidth,h=canvas.clientHeight,points=active();viewSpan=Math.max(1.8,...points.map(p=>Math.max(Math.abs(p.x),Math.abs(p.y))*2.3));context.clearRect(0,0,w,h);
-    context.save(); context.strokeStyle="#263448"; context.lineWidth=1; context.setLineDash([2,8]);
-    context.beginPath(); context.moveTo(w/2,0);context.lineTo(w/2,h);context.moveTo(0,h/2);context.lineTo(w,h/2);context.stroke();context.restore();
+    const w=canvas.clientWidth,h=canvas.clientHeight,target=frameTarget();
+    if(!cameraReady) { camera={...target};cameraReady=true; }
+    else { camera.x+=(target.x-camera.x)*.16;camera.y+=(target.y-camera.y)*.16;camera.scale+=(target.scale-camera.scale)*.16; }
+    context.clearRect(0,0,w,h);drawGrid(w,h);
     const byId=new Map(nodes.map(n=>[n.id,n]));
     for(const edge of edges) {
       const a=byId.get(edge.source),b=byId.get(edge.target); if(!edge.connected||!a||!b||!a.active||!b.active) continue;
       const pa=screen(a),pb=screen(b),d=distance(a,b),decay=Math.exp(-d/value("decay"));
       context.beginPath();context.moveTo(pa.x,pa.y);context.lineTo(pb.x,pb.y);
-      context.strokeStyle=edge.weight>=0?`rgba(112,169,255,${Math.min(.78,Math.abs(edge.weight)*decay*.85)})`:`rgba(255,112,139,${Math.min(.78,Math.abs(edge.weight)*decay*.85)})`;
-      context.lineWidth=0.55+Math.min(2.6,Math.abs(edge.weight)*2.3);context.stroke();
+      const opacity=1-Math.exp(-Math.abs(edge.weight)*decay);
+      context.strokeStyle=`rgba(137,158,180,${opacity})`;context.lineWidth=.7;context.stroke();
     }
     for(const node of active()) {
-      const p=screen(node),r=4.2+Math.min(12,Math.sqrt(node.mass)*3.3),glow=12+node.activation*23;
-      context.beginPath();context.arc(p.x,p.y,r+glow*.25,0,Math.PI*2);
-      context.fillStyle=`rgba(72,226,190,${.04+node.activation*.12})`;context.fill();
-      context.beginPath();context.arc(p.x,p.y,r,0,Math.PI*2);
-      context.shadowBlur=glow;context.shadowColor=node.children.length?"#ffbf69":"#51e2bc";
-      context.fillStyle=node.children.length?"#ffc46b":`hsl(${160-node.activation*20} 76% ${43+node.activation*17}%)`;context.fill();context.shadowBlur=0;
-      if(node.id===selected) { context.beginPath();context.arc(p.x,p.y,r+5,0,Math.PI*2);context.strokeStyle="#fff";context.lineWidth=1.5;context.stroke(); }
-      if(node.mass>1.4) { context.fillStyle="#09121a";context.font="10px system-ui";context.textAlign="center";context.textBaseline="middle";context.fillText(String(Math.round(node.mass)),p.x,p.y); }
+      const p=screen(node),r=3.3*Math.sqrt(Math.max(1,node.mass)),color=massColor(node);
+      context.beginPath();context.arc(p.x,p.y,r,0,Math.PI*2);context.fillStyle=color;context.fill();
+      context.strokeStyle="rgba(235,241,246,.74)";context.lineWidth=.8;context.stroke();
+      context.beginPath();context.arc(p.x,p.y,Math.min(1.5,r*.3),0,Math.PI*2);context.fillStyle="rgba(245,248,250,.85)";context.fill();
+      if(node.eventUntil>=tick) { context.beginPath();context.arc(p.x,p.y,r+3,0,Math.PI*2);context.strokeStyle=node.eventType==="split"?"#c95151":"#d99a3a";context.lineWidth=1;context.stroke(); }
+      if(node.id===selected)drawReticle(p,r);
     }
     const now=performance.now();
     pulses=pulses.filter(p=>now-p.time<750);
-    for(const pulse of pulses) { const age=(now-pulse.time)/750;const p=screen(pulse.node);context.beginPath();context.arc(p.x,p.y,8+age*62,0,Math.PI*2);context.strokeStyle=`rgba(255,196,107,${1-age})`;context.lineWidth=2;context.stroke(); }
+    for(const pulse of pulses) {
+      const pulseNode=pulse.node||byId(pulse.nodeId);
+      if(!pulseNode)continue;
+      const age=(now-pulse.time)/750,p=screen(pulseNode);
+      const color=pulse.kind==="split"?`rgba(201,81,81,${.7*(1-age)})`:pulse.kind==="merge"?`rgba(217,154,58,${.65*(1-age)})`:`rgba(91,142,201,${.65*(1-age)})`;
+      context.beginPath();context.arc(p.x,p.y,8+age*25,0,Math.PI*2);context.strokeStyle=color;context.lineWidth=1;context.stroke();
+    }
     updateTelemetry();
-  }
-  function similarity(a,b) {
-    const targets=new Set(edges.filter(e=>e.connected&&(e.source===a.id||e.source===b.id)&&e.target!==a.id&&e.target!==b.id).map(e=>e.target));
-    let dot=0,aa=0,bb=0;
-    for(const id of targets) { const x=edges.find(e=>e.connected&&e.source===a.id&&e.target===id)?.weight||0,y=edges.find(e=>e.connected&&e.source===b.id&&e.target===id)?.weight||0;dot+=x*y;aa+=x*x;bb+=y*y; }
-    return aa*bb?dot/Math.sqrt(aa*bb):0;
-  }
-  function merge(a,b) {
-    const mass=a.mass+b.mass,k=addNode((a.x*a.mass+b.x*b.mass)/mass,(a.y*a.mass+b.y*b.mass)/mass,mass,(a.activation*a.mass+b.activation*b.mass)/mass);
-    k.children=[a.id,b.id];
-    const incident=edges.filter(e=>e.connected&&(e.source===a.id||e.target===a.id||e.source===b.id||e.target===b.id));
-    a.active=false;b.active=false;
-    for(const e of incident)e.connected=false;
-    const out=new Map();
-    for(const e of incident) {
-      if((e.source===a.id||e.source===b.id)&&byActive(e.target)) { const key=`out:${e.target}`;out.set(key,[...(out.get(key)||[]),e.weight]); }
-      if((e.target===a.id||e.target===b.id)&&byActive(e.source)) { const key=`in:${e.source}`;out.set(key,[...(out.get(key)||[]),e.weight]); }
+    drawEnergyTrace();
+    if(Math.abs(target.x-camera.x)+Math.abs(target.y-camera.y)+Math.abs(target.scale-camera.scale)>.02&&!cameraFrameQueued) {
+      cameraFrameQueued=true;requestAnimationFrame(()=>{cameraFrameQueued=false;draw();});
     }
-    for(const [key,weights] of out) { const [direction,id]=key.split(":");direction==="out"?connect(k,byId(Number(id)),weights.reduce((x,y)=>x+y,0)/weights.length):connect(byId(Number(id)),k,weights.reduce((x,y)=>x+y,0)/weights.length); }
-    merges++;pulses.push({node:k,time:performance.now()});
-  }
-  function byActive(id) { const n=byId(id);return n&&n.active; }
-  function byId(id) { return nodes.find(n=>n.id===id); }
-  function split(node) {
-    if(!node.children||node.children.length!==2||node.mass<=1)return;
-    const [left,right]=node.children.map(byId);if(!left||!right)return;
-    const separation=Math.max(value("merge")*1.6,.42),angle=(node.id*2.399)% (Math.PI*2),dx=Math.cos(angle)*separation,dy=Math.sin(angle)*separation,total=left.mass+right.mass;
-    left.x=node.x+dx*right.mass/total;left.y=node.y+dy*right.mass/total;right.x=node.x-dx*left.mass/total;right.y=node.y-dy*left.mass/total;left.active=true;right.active=true;node.active=false;
-    splits++;pulses.push({node:left,time:performance.now()});pulses.push({node:right,time:performance.now()});
-  }
-  function step() {
-    tick++;
-    const list=active(), input=new Map();
-    for(const n of list) {
-      let sum=0;
-      for(const e of edges) if(e.connected&&e.target===n.id&&byActive(e.source)) { const source=byId(e.source);sum+=source.activation*e.weight*Math.exp(-distance(source,n)/value("decay")); }
-      input.set(n.id,Math.max(0,sum));
-    }
-    for(const n of list)n.activation=Math.max(0,Math.min(1,.72*n.activation+.28*input.get(n.id)));
-    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
-      const a=list[i],b=list[j],d=distance(a,b),prod=a.activation*b.activation;
-      const key=`${Math.min(a.id,b.id)}:${Math.max(a.id,b.id)}`;
-      pairActivation.set(key,.9*(pairActivation.get(key)||0)+.1*prod);
-      if(d<.38&&prod>.2){connect(a,b,.36);connect(b,a,.36);}
-    }
-    const forces=new Map(list.map(n=>[n.id,{x:0,y:0}]));
-    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++){
-      const a=list[i],b=list[j],dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.001,Math.hypot(dx,dy)),rep=value("repulsion")/((d+.08)*(d+.08));
-      forces.get(a.id).x-=rep*dx/d;forces.get(a.id).y-=rep*dy/d;forces.get(b.id).x+=rep*dx/d;forces.get(b.id).y+=rep*dy/d;
-    }
-    for(const e of edges)if(e.connected&&byActive(e.source)&&byActive(e.target)){
-      const a=byId(e.source),b=byId(e.target),dx=b.x-a.x,dy=b.y-a.y,d=Math.max(.001,Math.hypot(dx,dy)),f=value("attraction")*e.weight*Math.exp(-d/value("decay"));
-      forces.get(a.id).x+=f*dx;forces.get(a.id).y+=f*dy;forces.get(b.id).x-=f*dx;forces.get(b.id).y-=f*dy;
-    }
-    for(const n of list){const f=forces.get(n.id);n.vx=(n.vx+f.x/n.mass)*.88;n.vy=(n.vy+f.y/n.mass)*.88;n.x+=n.vx;n.y+=n.vy;}
-    for(const e of edges)if(e.connected){const a=byId(e.source),b=byId(e.target);if(a&&b&&a.active&&b.active)e.weight*=.998;}
-    const candidates=active();
-    outer:for(let i=0;i<candidates.length;i++)for(let j=i+1;j<candidates.length;j++){
-      const a=candidates[i],b=candidates[j];
-      const key=`${Math.min(a.id,b.id)}:${Math.max(a.id,b.id)}`;
-      if(distance(a,b)<value("merge")&&(pairActivation.get(key)||0)>.31&&similarity(a,b)>.45){merge(a,b);break outer;}
-    }
-    for(const macro of active()) if(macro.children.length===2) {
-      const error=tick%2;
-      macro.errorN++;const delta=error-macro.errorMean;macro.errorMean+=delta/macro.errorN;
-      macro.errorVariance+=(delta*(error-macro.errorMean)-macro.errorVariance)/macro.errorN;
-      if(macro.errorVariance>.07)split(macro);
-    }
-    draw();
-  }
-  function energy() {
-    let result=0;const list=active();
-    for(const e of edges)if(e.connected&&byActive(e.source)&&byActive(e.target)){const d=distance(byId(e.source),byId(e.target));result+=.5*Math.abs(e.weight)*d*d;}
-    for(let i=0;i<list.length;i++)for(let j=i+1;j<list.length;j++)result+=value("repulsion")/(Math.max(.001,distance(list[i],list[j]))+.08);
-    return result;
   }
   function updateTelemetry() {
     const list=active(),live=edges.filter(e=>e.connected&&byActive(e.source)&&byActive(e.target));
     ui.nodes.textContent=list.length;ui.edges.textContent=live.length;ui.merges.textContent=merges;ui.splits.textContent=splits;
-    ui.compression.textContent=`${(list.length/Math.max(1,initialNodes)).toFixed(2)}×`;ui.energy.textContent=energy().toFixed(2);
+    ui.compression.textContent=(list.length/Math.max(1,initialNodes)).toFixed(2);ui.energy.textContent=(energyOverride??0).toFixed(3);
     for(const [id,out] of [["attraction","attractionOut"],["repulsion","repulsionOut"],["merge","mergeOut"],["decay","decayOut"]])ui[out].value=value(id).toFixed(3);
   }
-  function inspect(node) {
-    selected=node.id;const children=node.children.length?node.children.join(", "):"none";
-    ui.inspect.innerHTML=`<strong>Node ${node.id}</strong><br>Mass: ${node.mass.toFixed(2)} · Activation: ${node.activation.toFixed(2)}<br>Children Cᵢ: <code>{${children}}</code>`;
+  function drawEnergyTrace() {
+    const w=trace.clientWidth,h=trace.clientHeight;if(!w||!h)return;
+    traceContext.clearRect(0,0,w,h);
+    const pad={left:39,right:8,top:7,bottom:17},plotW=w-pad.left-pad.right,plotH=h-pad.top-pad.bottom;
+    const values=energyHistory.map(point=>point.energy),low=values.length?Math.min(...values):0,high=values.length?Math.max(...values):1,range=Math.max(high-low,Math.abs(high)*.08,.01);
+    traceContext.save();traceContext.font="9px monospace";traceContext.textAlign="right";traceContext.textBaseline="middle";
+    for(let i=0;i<3;i++) {
+      const y=pad.top+plotH*i/2,value=high-range*i/2;
+      traceContext.strokeStyle="rgba(255,255,255,.08)";traceContext.lineWidth=1;traceContext.beginPath();traceContext.moveTo(pad.left,y);traceContext.lineTo(w-pad.right,y);traceContext.stroke();
+      traceContext.fillStyle="#87939f";traceContext.fillText(value.toFixed(2),pad.left-5,y);
+    }
+    if(values.length>1) {
+      const minTick=energyHistory[0].tick,maxTick=energyHistory[energyHistory.length-1].tick,tickRange=Math.max(1,maxTick-minTick);
+      const px=index=>pad.left+(energyHistory[index].tick-minTick)/tickRange*plotW;
+      const py=value=>pad.top+(high-value)/range*plotH;
+      traceContext.beginPath();
+      energyHistory.forEach((point,index)=>{const x=px(index),y=py(point.energy);if(index===0)traceContext.moveTo(x,y);else traceContext.lineTo(x,y);});
+      traceContext.strokeStyle="#9db8d3";traceContext.lineWidth=1.25;traceContext.stroke();
+      energyHistory.forEach((point,index)=>{if(!point.event)return;const x=px(index),y=py(point.energy);traceContext.strokeStyle=point.event.includes("split")||point.event==="fission"?"#c95151":"#d99a3a";traceContext.lineWidth=1;traceContext.beginPath();traceContext.moveTo(x,pad.top);traceContext.lineTo(x,pad.top+plotH);traceContext.stroke();traceContext.fillStyle=traceContext.strokeStyle;traceContext.beginPath();traceContext.moveTo(x,y-3);traceContext.lineTo(x+3,y);traceContext.lineTo(x,y+3);traceContext.lineTo(x-3,y);traceContext.closePath();traceContext.fill();});
+    } else if(values.length===1) {
+      traceContext.fillStyle="#9db8d3";traceContext.beginPath();traceContext.arc(pad.left,pad.top+plotH/2,2,0,Math.PI*2);traceContext.fill();
+    }
+    traceContext.textAlign="left";traceContext.textBaseline="alphabetic";traceContext.fillStyle="#87939f";traceContext.fillText(String(energyHistory[0]?.tick??0),pad.left,h-2);traceContext.textAlign="right";traceContext.fillText(String(energyHistory[energyHistory.length-1]?.tick??0),w-pad.right,h-2);
+    traceContext.restore();
+  }
+  function inspectNode(nodeId) {
+    const node=byId(nodeId);if(!node)return;
+    selected=node.id;
+    const incoming=edges.filter(edge=>edge.connected&&edge.target===node.id&&byActive(edge.source)).length;
+    const outgoing=edges.filter(edge=>edge.connected&&edge.source===node.id&&byActive(edge.target)).length;
+    const children=node.children.length?node.children.map(id=>`<button type="button" class="archive-tag" data-node-id="${Number(id)}">#${Number(id)}</button>`).join(" "):"—";
+    ui.inspect.innerHTML=`<dl class="kv"><dt>ID</dt><dd>${node.id}</dd><dt>Mass mᵢ</dt><dd>${node.mass.toFixed(3)}</dd><dt>Activation aᵢ</dt><dd>${node.activation.toFixed(3)}</dd><dt>Position pᵢ</dt><dd>(${node.x.toFixed(3)}, ${node.y.toFixed(3)})</dd><dt>In / out degree</dt><dd>${incoming} / ${outgoing}</dd><dt>Constituents Cᵢ</dt><dd>${children}</dd></dl>`;
+    if(!node.active)ui.status.textContent=`Archive record for node ${node.id} · inactive child state.`;
     draw();
   }
-  function animate(time) { if(playing&&time-lastTime>90){step();lastTime=time;} if(playing||pulses.length){draw();animation=requestAnimationFrame(animate);} }
-  ui.play.addEventListener("click",()=>{playing=!playing;ui.play.textContent=playing?"Pause":"Play";if(playing){lastTime=0;cancelAnimationFrame(animation);animation=requestAnimationFrame(animate);}});
-  ui.step.addEventListener("click",step);
-  ui.reset.addEventListener("click",initialize);
-  ui.pulse.addEventListener("click",()=>{const list=active();if(!list.length)return;const center=list[Math.floor(Math.random()*list.length)];for(const n of list)if(distance(n,center)<.7)n.activation=1;pulses.push({node:center,time:performance.now()});ui.status.textContent=`Concept pulse fired from node ${center.id}.`;draw();});
-  for(const id of ["attraction","repulsion","merge","decay"])ui[id].addEventListener("input",draw);
-  canvas.addEventListener("click",event=>{const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;let closest=null,best=Infinity;for(const node of active()){const p=screen(node),d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;closest=node;}}if(closest&&best<28)inspect(closest);});
+  async function postJson(path,payload={}) {
+    const response=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)});
+    const result=await response.json();
+    if(!response.ok)throw new Error(result.error||`Request failed (${response.status})`);
+    return result;
+  }
+  function applySnapshot(snapshot,stateLabel="STATE: SNAPSHOT") {
+    if(!Array.isArray(snapshot.nodes)||!Array.isArray(snapshot.edges))throw new Error("Snapshot must contain nodes and edges arrays.");
+    const priorMerges=merges,priorSplits=splits;
+    nodes=snapshot.nodes.map(n=>{
+      const point=Array.isArray(n.display_position)?n.display_position:n.position;
+      return {id:Number(n.id),x:Number(point[0]),y:Number(point[1]),vx:0,vy:0,mass:Number(n.mass)||1,activation:Number(n.activation)||0,children:Array.isArray(n.constituents)?n.constituents:[],active:Boolean(n.active),errorMean:Number(n.error_mean)||0,errorVariance:Number(n.error_variance)||0,errorN:Number(n.observations)||0,created:0,fissionUntil:-1,role:n.role||"hidden"};
+    });
+    edges=snapshot.edges.filter(e=>e.connected).map(e=>({source:Number(e.source),target:Number(e.target),weight:Number(e.weight),connected:true}));
+    initialNodes=Math.max(1,nodes.filter(n=>!n.children.length).length);
+    merges=Number(snapshot.hierarchy?.merges)||0;splits=Number(snapshot.hierarchy?.splits)||0;tick=Number(snapshot.tick)||0;
+    energyOverride=Number(snapshot.energy)||0;
+    const parameters=snapshot.parameters||{};
+    for(const [key,slider] of [["attraction","attraction"],["repulsion","repulsion"],["merge_radius","merge"],["distance_scale","decay"]]) {
+      if(Number.isFinite(Number(parameters[key])))ui[slider].value=String(parameters[key]);
+    }
+    energyHistory=Array.isArray(snapshot.energy_trace)?snapshot.energy_trace.map(point=>({
+      tick:Number(point.tick)||0,      energy:Number(point.energy)||0,
+      event:["merge","fission"].includes(point.stage)?point.stage:null,
+      merges, splits,
+    })):[{tick,energy:energyOverride,merges,splits,event:null}];
+    const structural=Array.isArray(snapshot.structural_events)?snapshot.structural_events:[];
+    for(const event of structural.slice(structuralEventCount)) {
+      const ids=event.kind==="merge"?[event.macro_id]:(event.nodes||[]);
+      for(const id of ids) {
+        const node=byId(Number(id));
+        if(node){const kind=event.kind==="fission"?"split":event.kind;node.eventType=kind;node.eventUntil=tick+4;pulses.push({nodeId:node.id,time:performance.now(),kind});}
+      }
+    }
+    structuralEventCount=structural.length;
+    selected=null;
+    ui.stateBadge.textContent=stateLabel;
+    ui.stateBadge.classList.toggle("snapshot",stateLabel==="STATE: SNAPSHOT");
+    setModeControls();
+    for(const [id,out] of [["attraction","attractionOut"],["repulsion","repulsionOut"],["merge","mergeOut"],["decay","decayOut"]])ui[out].value=value(id).toFixed(3);
+    if(merges>priorMerges||splits>priorSplits)ui.status.textContent=`Python structural event · ${merges-priorMerges} merge(s), ${splits-priorSplits} split(s).`;
+    panOffset={x:0,y:0};cameraReady=false;draw();
+    if(pulses.length&&!animation)animation=requestAnimationFrame(animate);
+  }
+  async function connectPython() {
+    playing=false;ui.play.textContent="Play";
+    try {
+      const snapshot=await postJson("/api/reset",{});
+      executionMode="python";pulses=[];energyHistory=[];structuralEventCount=0;ui.backendMode.textContent="Use Static Snapshot Mode";
+      applySnapshot(snapshot,"STATE: LIVE · PYTHON");
+      ui.status.textContent="Connected · real packaged-digits training is ready.";
+    } catch(error) {
+      ui.status.textContent=`Python backend unavailable: ${error.message}`;
+    }
+  }
+  async function resetCurrent() {
+    if(executionMode!=="python"){initializeStatic();await loadDefaultSnapshot();return;}
+    playing=false;ui.play.textContent="Play";
+    try {
+      const snapshot=await postJson("/api/reset",{});
+      energyHistory=[];pulses=[];structuralEventCount=0;
+      applySnapshot(snapshot,"STATE: LIVE · PYTHON");
+      ui.status.textContent="Python graph reset · training restarted at Task 1.";
+    } catch(error) { ui.status.textContent=`Could not reset Python graph: ${error.message}`; }
+  }
+  async function advanceStep() {
+    if(executionMode!=="python")return;
+    if(backendBusy)return;
+    backendBusy=true;
+    try {
+      const result=await postJson("/api/step",{});
+      applySnapshot(result.snapshot,"STATE: LIVE · PYTHON");
+      if(result.event?.complete) {
+        playing=false;ui.play.textContent="Play";
+        ui.status.textContent="All three real-digits tasks are complete; Reset to start again.";
+      } else if(result.event) {
+        ui.status.textContent=`T${result.event.task} · class ${result.event.input_class} → ${result.event.predicted_class} · loss ${Number(result.event.loss).toFixed(3)}`;
+      }
+    } catch(error) {
+      playing=false;ui.play.textContent="Play";
+      ui.status.textContent=`Python step failed: ${error.message}`;
+    } finally { backendBusy=false; }
+  }
+  async function injectPulse() {
+    if(executionMode!=="python") {
+      ui.status.textContent="Static Snapshot Mode is read-only; connect to the Live Python Backend to inject a real stimulus.";
+      return;
+    }
+    if(backendBusy)return;
+    backendBusy=true;
+    try {
+      const result=await postJson("/api/pulse",{});
+      applySnapshot(result.snapshot,"STATE: LIVE · PYTHON");
+      ui.status.textContent=`Real digits pulse · class ${result.event.input_class ?? "custom"} → ${result.event.predicted_class} · ${result.propagation_trace.length} node traces.`;
+    } catch(error) { ui.status.textContent=`Python pulse failed: ${error.message}`; }
+    finally { backendBusy=false; }
+  }
+  async function updatePythonParameter(id) {
+    if(executionMode!=="python")return;
+    const key={attraction:"attraction",repulsion:"repulsion",merge:"merge_radius",decay:"distance_scale"}[id];
+    try {
+      const result=await postJson("/api/params",{[key]:value(id)});
+      applySnapshot(result.snapshot,"STATE: LIVE · PYTHON");
+      ui.status.textContent=`Python parameter updated · ${key} = ${value(id).toFixed(3)}.`;
+    } catch(error) { ui.status.textContent=`Parameter update failed: ${error.message}`; }
+  }
+  function animate(time) {
+    if(executionMode==="python"&&playing&&time-lastTime>110&&!backendBusy){lastTime=time;void advanceStep();}
+    if(playing||pulses.length){draw();animation=requestAnimationFrame(animate);}else animation=0;
+  }
+  ui.play.addEventListener("click",()=>{if(executionMode!=="python")return;playing=!playing;ui.play.textContent=playing?"Pause":"Play";if(playing){lastTime=0;if(animation)cancelAnimationFrame(animation);animation=requestAnimationFrame(animate);}});
+  ui.step.addEventListener("click",()=>{void advanceStep();});
+  ui.reset.addEventListener("click",()=>{void resetCurrent();});
+  ui.backendMode.addEventListener("click",()=>{if(executionMode==="python"){initializeStatic();void loadDefaultSnapshot();}else void connectPython();});
+  ui.pulse.addEventListener("click",()=>{void injectPulse();});
+  for(const id of ["attraction","repulsion","merge","decay"]) {
+    ui[id].addEventListener("input",draw);
+    ui[id].addEventListener("change",()=>{void updatePythonParameter(id);});
+  }
+  ui.inspect.addEventListener("click",event=>{const tag=event.target.closest("[data-node-id]");if(tag)inspectNode(Number(tag.dataset.nodeId));});
+  canvas.addEventListener("pointerdown",event=>{if(event.button!==0)return;canvas.setPointerCapture(event.pointerId);drag={pointerId:event.pointerId,startX:event.clientX,startY:event.clientY,lastX:event.clientX,lastY:event.clientY,moved:false};});
+  canvas.addEventListener("pointermove",event=>{if(!drag||drag.pointerId!==event.pointerId)return;const dx=event.clientX-drag.lastX,dy=event.clientY-drag.lastY;if(Math.hypot(event.clientX-drag.startX,event.clientY-drag.startY)>3)drag.moved=true;if(drag.moved){panOffset.x-=dx/camera.scale;panOffset.y-=dy/camera.scale;draw();}drag.lastX=event.clientX;drag.lastY=event.clientY;});
+  canvas.addEventListener("pointerup",event=>{if(!drag||drag.pointerId!==event.pointerId)return;const wasMoved=drag.moved;drag=null;if(wasMoved)return;const rect=canvas.getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;let closest=null,best=Infinity;for(const node of active()){const p=screen(node),d=Math.hypot(p.x-x,p.y-y);if(d<best){best=d;closest=node;}}if(closest&&best<28)inspectNode(closest.id);});
+  canvas.addEventListener("pointercancel",()=>{drag=null;});
+  canvas.addEventListener("wheel",event=>{event.preventDefault();const rect=canvas.getBoundingClientRect(),sx=event.clientX-rect.left,sy=event.clientY-rect.top,worldX=camera.x+(sx-canvas.clientWidth/2)/camera.scale,worldY=camera.y+(sy-canvas.clientHeight/2)/camera.scale,base=frameTarget(),scale=clamp(camera.scale*Math.exp(-event.deltaY*.001),28,900),centerX=worldX-(sx-canvas.clientWidth/2)/scale,centerY=worldY-(sy-canvas.clientHeight/2)/scale;panOffset.x=centerX-(base.x-panOffset.x);panOffset.y=centerY-(base.y-panOffset.y);camera.scale=scale;draw();},{passive:false});
   ui.load.addEventListener("change",async event=>{
     const file=event.target.files&&event.target.files[0];if(!file)return;
     try {
       const snapshot=JSON.parse(await file.text());
       if(!Array.isArray(snapshot.nodes)||!Array.isArray(snapshot.edges))throw new Error("Snapshot must contain nodes and edges arrays.");
-      playing=false;ui.play.textContent="Play";pairActivation=new Map();nodes=snapshot.nodes.map(n=>({id:Number(n.id),x:Number(n.position[0]),y:Number(n.position[1]),vx:0,vy:0,mass:Number(n.mass)||1,activation:Number(n.activation)||0,children:Array.isArray(n.constituents)?n.constituents:[],active:Boolean(n.active),errorMean:0,errorVariance:Number(n.error_variance)||0,errorN:0,created:0}));
-      edges=snapshot.edges.filter(e=>e.connected).map(e=>({source:Number(e.source),target:Number(e.target),weight:Number(e.weight),connected:true}));
-      nextId=Math.max(0,...nodes.map(n=>n.id))+1;initialNodes=Math.max(1,nodes.filter(n=>!n.children.length).length);merges=snapshot.hierarchy?.merges||0;splits=snapshot.hierarchy?.splits||0;tick=snapshot.tick||0;selected=null;
+      playing=false;ui.play.textContent="Play";executionMode="static";ui.backendMode.textContent="Use Live Python Backend";structuralEventCount=Array.isArray(snapshot.structural_events)?snapshot.structural_events.length:0;pulses=[];
+      applySnapshot(snapshot,"STATE: SNAPSHOT");
       ui.status.textContent=`Loaded ${file.name} · ${active().length} active nodes.`;draw();
     } catch(error) { ui.status.textContent=`Could not load snapshot: ${error.message}`; }
     event.target.value="";
   });
   window.addEventListener("resize",fitCanvas);
-  initialize();fitCanvas();
+  if("ResizeObserver"in window)new ResizeObserver(fitCanvas).observe(document.querySelector(".stage"));
+  initializeStatic();fitCanvas();void loadDefaultSnapshot();
 })();
 </script>
 </body>
