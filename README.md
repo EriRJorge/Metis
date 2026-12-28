@@ -73,6 +73,21 @@ python server.py --quick
 
 Open `http://127.0.0.1:8000/`, select **Use Live Python Backend**, then use **Step**, **Play**, **Reset**, and **Inject Stimulus Pulse**. The local-only server uses Python's built-in HTTP server and exposes `/api/reset`, `/api/step`, `/api/pulse`, and `/api/params`. Browser controls issue requests to Python; there is no JavaScript model simulation.
 
+## Hosted visualizer
+
+The Docker image serves the visualizer page and Python API from one origin, so visitors can use Live Python mode without running anything on their own computers.
+
+Build and try it locally:
+
+~~~sh
+docker build -t metis-visualizer .
+docker run --rm -p 8080:8080 -e METIS_COOKIE_SECURE=0 metis-visualizer
+~~~
+
+Then open http://localhost:8080/. For a VPS or container host, deploy the image with port 8080 and HTTPS enabled at the host or its reverse proxy. Keep METIS_COOKIE_SECURE=1 for HTTPS deployments. The included /healthz endpoint can be used for the host's health check.
+
+Each browser receives a random, HTTP-only session cookie. Live graph state is isolated by visitor and kept in memory for up to four hours; restarting the service clears active sessions. This first deployment is intended to run as one application instance. Multiple replicas need a shared session store before they can safely serve the same visitors. The Docker command uses the quick packaged-digits training subset to keep the live demo responsive.
+
 ## Experimental phases
 
 - **Phase 1 — Symbolic Clustering & Graph Compression:** spatial synthetic concept clusters, node compression, active-edge count, NMI and potential energy.

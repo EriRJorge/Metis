@@ -1,10 +1,14 @@
-"""Local HTTP bridge for the browser visualizer and real-digits MNM trainer."""
+"""HTTP app for the browser visualizer and real-digits MNM trainer."""
 
 from __future__ import annotations
 
 import argparse
 import ipaddress
 import json
+import os
+import secrets
+import time
+from http.cookies import SimpleCookie
 import math
 from pathlib import Path
 from threading import RLock
@@ -98,10 +102,44 @@ class LiveSession:
             return {"updated": updated, "snapshot": trainer.snapshot()}
 
 
+class SessionStore:
+    """Bounded in-memory sessions keyed by an unguessable browser cookie."""
+
+    def __init__(self, *, seed: int, quick: bool, max_sessions: int = 32, ttl_seconds: int = 14_400) -> None:
+        self.seed = seed
+        self.quick = quick
+        self.max_sessions = max_sessions
+        self.ttl_seconds = ttl_seconds
+        self.entries: dict[str, tuple[LiveSession, float]] = {}
+        self.lock = RLock()
+
+    def get(self, token: str | None) -> tuple[str, LiveSession]:
+        now = time.monotonic()
+        with self.lock:
+            expired = [key for key, (_, touched) in self.entries.items() if now - touched > self.ttl_seconds]
+            for key in expired:
+                del self.entries[key]
+            valid = token if token and len(token) == 43 and all(c.isalnum() or c in "_-" for c in token) else None
+            if valid in self.entries:
+                session, _ = self.entries[valid]
+                self.entries[valid] = (session, now)
+                return valid, session
+            if len(self.entries) >= self.max_sessions:
+                oldest = min(self.entries, key=lambda key: self.entries[key][1])
+                del self.entries[oldest]
+            token = secrets.token_urlsafe(32)
+            session = LiveSession(seed=self.seed, quick=self.quick)
+            self.entries[token] = (session, now)
+            return token, session
+
+
 class MetisHTTPServer(ThreadingHTTPServer):
-    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler], session: LiveSession) -> None:
+    daemon_threads = True
+
+    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler], *, seed: int, quick: bool, secure_cookies: bool) -> None:
         super().__init__(address, handler)
-        self.session = session
+        self.sessions = SessionStore(seed=seed, quick=quick)
+        self.secure_cookies = secure_cookies
 
 
 class RequestHandler(SimpleHTTPRequestHandler):
@@ -114,6 +152,9 @@ class RequestHandler(SimpleHTTPRequestHandler):
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
+        if hasattr(self, "session_cookie"):
+            flags = "; Secure" if self.server.secure_cookies else ""
+            self.send_header("Set-Cookie", f"MnmSession={self.session_cookie}; Path=/; HttpOnly; SameSite=Lax; Max-Age=14400{flags}")
         self.end_headers()
         self.wfile.write(body)
 
@@ -138,16 +179,24 @@ class RequestHandler(SimpleHTTPRequestHandler):
     def do_POST(self) -> None:
         path = urlsplit(self.path).path
 
+        cookie = SimpleCookie()
+        try:
+            cookie.load(self.headers.get("Cookie", ""))
+        except Exception:
+            cookie = SimpleCookie()
+        supplied = cookie["MnmSession"].value if "MnmSession" in cookie else None
+        self.session_cookie, session = self.server.sessions.get(supplied)
+
         def step_endpoint(payload: dict[str, Any]) -> dict[str, Any]:
             if payload:
                 raise APIError(400, "/api/step does not accept parameters")
-            return self.server.session.step()
+            return session.step()
 
         routes = {
-            "/api/reset": self.server.session.reset,
+            "/api/reset": session.reset,
             "/api/step": step_endpoint,
-            "/api/pulse": self.server.session.pulse,
-            "/api/params": self.server.session.update_params,
+            "/api/pulse": session.pulse,
+            "/api/params": session.update_params,
         }
         handler = routes.get(path)
         if handler is None:
@@ -164,6 +213,15 @@ class RequestHandler(SimpleHTTPRequestHandler):
         self._json_response(200, result)
 
     def do_GET(self) -> None:
+        if urlsplit(self.path).path == "/healthz":
+            body = b"ok"
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if urlsplit(self.path).path == "/":
             self.path = "/visualizer.html"
         decoded_parts = [
@@ -194,24 +252,31 @@ class RequestHandler(SimpleHTTPRequestHandler):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8000)
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8000")))
     parser.add_argument("--seed", type=int, default=7)
     parser.add_argument("--quick", action="store_true", help="Use a small packaged-digits training subset")
+    parser.add_argument("--secure-cookies", action="store_true", default=os.environ.get("METIS_COOKIE_SECURE", "").lower() in {"1", "true", "yes"})
     args = parser.parse_args()
-    if ipaddress.ip_address(args.host) != ipaddress.ip_address("127.0.0.1"):
-        parser.error("the local bridge binds only to 127.0.0.1")
-    session = LiveSession(seed=args.seed, quick=args.quick)
-    server = MetisHTTPServer((args.host, args.port), RequestHandler, session)
+    try:
+        ipaddress.ip_address(args.host)
+    except ValueError:
+        parser.error("--host must be an IP address")
+    server = MetisHTTPServer(
+        (args.host, args.port),
+        RequestHandler,
+        seed=args.seed,
+        quick=args.quick,
+        secure_cookies=args.secure_cookies,
+    )
     print(f"MNM visualizer: http://{args.host}:{args.port}/")
-    print("Live Python mode is local-only; press Ctrl+C to stop.")
+    print("Each browser receives an isolated, temporary live simulation session.")
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nStopping MNM server.")
     finally:
         server.server_close()
-
 
 if __name__ == "__main__":
     main()
