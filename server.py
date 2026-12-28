@@ -105,13 +105,17 @@ class LiveSession:
 class SessionStore:
     """Bounded in-memory sessions keyed by an unguessable browser cookie."""
 
-    def __init__(self, *, seed: int, quick: bool, max_sessions: int = 32, ttl_seconds: int = 14_400) -> None:
+    def __init__(self, *, seed: int, quick: bool, initial_session: LiveSession | None = None, max_sessions: int = 32, ttl_seconds: int = 14_400) -> None:
         self.seed = seed
         self.quick = quick
         self.max_sessions = max_sessions
         self.ttl_seconds = ttl_seconds
         self.entries: dict[str, tuple[LiveSession, float]] = {}
+        self.legacy_token: str | None = None
         self.lock = RLock()
+        if initial_session is not None:
+            self.legacy_token = secrets.token_urlsafe(32)
+            self.entries[self.legacy_token] = (initial_session, time.monotonic())
 
     def get(self, token: str | None) -> tuple[str, LiveSession]:
         now = time.monotonic()
@@ -120,6 +124,8 @@ class SessionStore:
             for key in expired:
                 del self.entries[key]
             valid = token if token and len(token) == 43 and all(c.isalnum() or c in "_-" for c in token) else None
+            if valid is None and self.legacy_token in self.entries:
+                valid = self.legacy_token
             if valid in self.entries:
                 session, _ = self.entries[valid]
                 self.entries[valid] = (session, now)
@@ -136,10 +142,29 @@ class SessionStore:
 class MetisHTTPServer(ThreadingHTTPServer):
     daemon_threads = True
 
-    def __init__(self, address: tuple[str, int], handler: type[BaseHTTPRequestHandler], *, seed: int, quick: bool, secure_cookies: bool) -> None:
+    def __init__(
+        self,
+        address: tuple[str, int],
+        handler: type[BaseHTTPRequestHandler],
+        session: LiveSession | None = None,
+        *,
+        seed: int = 7,
+        quick: bool = False,
+        secure_cookies: bool = False,
+    ) -> None:
         super().__init__(address, handler)
-        self.sessions = SessionStore(seed=seed, quick=quick)
+        self.sessions = SessionStore(seed=seed, quick=quick, initial_session=session)
         self.secure_cookies = secure_cookies
+
+    @property
+    def session(self) -> LiveSession:
+        """Compatibility accessor for legacy local callers and tests."""
+        with self.sessions.lock:
+            if self.sessions.legacy_token in self.sessions.entries:
+                return self.sessions.entries[self.sessions.legacy_token][0]
+            if self.sessions.entries:
+                return next(iter(self.sessions.entries.values()))[0]
+            return LiveSession(seed=7, quick=False)
 
 
 class RequestHandler(SimpleHTTPRequestHandler):

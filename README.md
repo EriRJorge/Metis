@@ -88,6 +88,19 @@ Then open http://localhost:8080/. For a VPS or container host, deploy the image 
 
 Each browser receives a random, HTTP-only session cookie. Live graph state is isolated by visitor and kept in memory for up to four hours; restarting the service clears active sessions. This first deployment is intended to run as one application instance. Multiple replicas need a shared session store before they can safely serve the same visitors. The Docker command uses the quick packaged-digits training subset to keep the live demo responsive.
 
+## Hostinger Git Deployment (Static Snapshot Mode)
+
+Hostinger's standard hPanel Git deployment serves repository files directly and does not run the Python API. The root index.html redirects to visualizer.html, which automatically loads the committed results/demo_snapshot.json. Visitors get read-only snapshot mode; the Docker/Python live server remains available for a future VPS deployment.
+
+In hPanel, open **Advanced > Git** and configure:
+
+- **Repository:** https://github.com/EriRJorge/Metis.git
+- **Branch:** master
+- **Directory / deployment path:** repository root (.)
+- **Target domain:** erirjorge.mnm.com (or mnm.erirjorge.com if using the erirjorge.com domain)
+
+Deploy the branch root so index.html is served at /. The included .htaccess disables directory listings, declares HTML and JSON MIME types, and gives JSON snapshots a short cache lifetime.
+
 ## Experimental phases
 
 - **Phase 1 — Symbolic Clustering & Graph Compression:** spatial synthetic concept clusters, node compression, active-edge count, NMI and potential energy.

@@ -375,7 +375,7 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
         <section class="panel">
           <h2>Transport &amp; intervention</h2>
           <div class="buttons"><button id="play" class="primary">Play</button><button id="step">Step</button><button id="reset">Reset</button></div>
-          <button id="backendMode" class="file-button">Use Live Python Backend</button>
+          <button id="backendMode" class="file-button" type="button" disabled>Static Snapshot Mode</button>
           <label class="file-button" for="load">Load Snapshot (.json)</label><input id="load" type="file" accept="application/json,.json">
           <button id="pulse" class="pulse">Inject Stimulus Pulse</button>
         </section>
@@ -468,7 +468,7 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
   const trace = document.getElementById("energyTrace"), traceContext = trace.getContext("2d");
   const ui = Object.fromEntries(["nodes","edges","merges","splits","compression","energy","inspect","status","play","step","reset","pulse","load","backendMode","attraction","repulsion","merge","decay","attractionOut","repulsionOut","mergeOut","decayOut","stateBadge"].map(id => [id,document.getElementById(id)]));
   let nodes = [], edges = [], energyHistory = [], initialNodes = 0, merges = 0, splits = 0, tick = 0, playing = false, selected = null, pulses = [], lastTime = 0, animation = 0;
-  let camera = {x:0,y:0,scale:100}, panOffset = {x:0,y:0}, cameraReady = false, cameraFrameQueued = false, drag = null, executionMode = "static", backendBusy = false, energyOverride = null, structuralEventCount = 0;
+  let camera = {x:0,y:0,scale:100}, panOffset = {x:0,y:0}, cameraReady = false, cameraFrameQueued = false, drag = null, executionMode = "static", backendBusy = false, liveBackendAvailable = false, energyOverride = null, structuralEventCount = 0;
   const value = id => Number(ui[id].value);
   const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
   const active = () => nodes.filter(n => n.active);
@@ -481,7 +481,7 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
   }
   function initializeStatic() {
     playing=false;executionMode="static";energyOverride=null;structuralEventCount=0;backendBusy=false;
-    ui.stateBadge.textContent="STATE: SNAPSHOT";ui.stateBadge.classList.add("snapshot");ui.backendMode.textContent="Use Live Python Backend";
+    ui.stateBadge.textContent="STATE: SNAPSHOT";ui.stateBadge.classList.add("snapshot");ui.backendMode.textContent=liveBackendAvailable?"Use Live Python Backend":"Static Snapshot Mode";ui.backendMode.disabled=!liveBackendAvailable;
     ui.play.textContent="Play";nodes=[];edges=[];energyHistory=[];initialNodes=0;tick=0;merges=0;splits=0;selected=null;pulses=[];panOffset={x:0,y:0};cameraReady=false;
     setModeControls();
     ui.status.textContent="Static Snapshot Mode · load a JSON snapshot, or use Live Python Backend to execute the model.";
@@ -502,6 +502,16 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
     } catch(error) {
       ui.status.textContent=`Static snapshot unavailable: ${error.message} · use the JSON file picker.`;
     }
+  }
+  async function detectLiveBackend() {
+    try {
+      const response=await fetch("healthz",{cache:"no-store"});
+      liveBackendAvailable=response.ok&&(await response.text()).trim()==="ok";
+    } catch {
+      liveBackendAvailable=false;
+    }
+    ui.backendMode.disabled=!liveBackendAvailable;
+    ui.backendMode.textContent=liveBackendAvailable?"Use Live Python Backend":"Static Snapshot Mode";
   }
   function fitCanvas() {
     const dpr=Math.min(window.devicePixelRatio||1,2);
@@ -694,8 +704,13 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
       executionMode="python";pulses=[];energyHistory=[];structuralEventCount=0;ui.backendMode.textContent="Use Static Snapshot Mode";
       applySnapshot(snapshot,"STATE: LIVE · PYTHON");
       ui.status.textContent="Connected · real packaged-digits training is ready.";
-    } catch(error) {
-      ui.status.textContent=`Python backend unavailable: ${error.message}`;
+    } catch {
+      liveBackendAvailable=false;
+      initializeStatic();
+      await loadDefaultSnapshot();
+      ui.backendMode.disabled=true;
+      ui.backendMode.textContent="Static Snapshot Mode";
+      ui.status.textContent="Live Python backend unavailable; read-only snapshot mode is active.";
     }
   }
   async function resetCurrent() {
@@ -773,7 +788,7 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
     try {
       const snapshot=JSON.parse(await file.text());
       if(!Array.isArray(snapshot.nodes)||!Array.isArray(snapshot.edges))throw new Error("Snapshot must contain nodes and edges arrays.");
-      playing=false;ui.play.textContent="Play";executionMode="static";ui.backendMode.textContent="Use Live Python Backend";structuralEventCount=Array.isArray(snapshot.structural_events)?snapshot.structural_events.length:0;pulses=[];
+      playing=false;ui.play.textContent="Play";executionMode="static";ui.backendMode.textContent=liveBackendAvailable?"Use Live Python Backend":"Static Snapshot Mode";ui.backendMode.disabled=!liveBackendAvailable;structuralEventCount=Array.isArray(snapshot.structural_events)?snapshot.structural_events.length:0;pulses=[];
       applySnapshot(snapshot,"STATE: SNAPSHOT");
       ui.status.textContent=`Loaded ${file.name} · ${active().length} active nodes.`;draw();
     } catch(error) { ui.status.textContent=`Could not load snapshot: ${error.message}`; }
@@ -781,7 +796,7 @@ p_k1 = p_k + δ û,  p_k2 = p_k − δ û
   });
   window.addEventListener("resize",fitCanvas);
   if("ResizeObserver"in window)new ResizeObserver(fitCanvas).observe(document.querySelector(".stage"));
-  initializeStatic();fitCanvas();void loadDefaultSnapshot();
+  initializeStatic();fitCanvas();void loadDefaultSnapshot();void detectLiveBackend();
 })();
 </script>
 <script>
